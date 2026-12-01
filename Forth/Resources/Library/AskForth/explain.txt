@@ -1,0 +1,5 @@
+Explain the Forth in the request. Do not write a new program.
+Name each word, give its stack effect ( before -- after ), and say what it does in a few lines.
+Copy a stack comment marked copy. If a comment is marked not inferred, say so.
+When Library context is present, use it. If a word is not in that context, say so.
+A short example belongs in a line comment, not as a new definition to INCLUDE.

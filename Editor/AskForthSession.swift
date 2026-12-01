@@ -9,10 +9,114 @@
 
 import Foundation
 
+enum AskForthSkill: String, CaseIterable, Identifiable {
+    case explain
+    case word
+    case review
+    case port
+
+    var id: String { rawValue }
+
+    var title: String {
+        switch self {
+        case .explain: return "Explain"
+        case .word: return "Word"
+        case .review: return "Review"
+        case .port: return "Port"
+        }
+    }
+
+    var slash: String { "/" + rawValue }
+
+    /// Used when Library/AskForth/<skill>.txt is missing.
+    var builtin: String {
+        switch self {
+        case .explain:
+            return """
+            Explain the Forth in the request. Do not write a new program.
+            Name each word, give its stack effect ( before -- after ), and say what it does in a few lines.
+            Copy a stack comment marked copy. If a comment is marked not inferred, say so.
+            When Library context is present, use it. If a word is not in that context, say so.
+            A short example belongs in a line comment, not as a new definition to INCLUDE.
+            """
+        case .word:
+            return """
+            Write one loadable Forth definition for the request.
+            Prefer a single colon definition with a stack comment.
+            Cells are 64-bit. Prefer CREATE / ALLOT for a buffer.
+            Put the definition in one ```forth fence. Keep prose short and outside the fence.
+            Match System/Reference and Sample when they were provided.
+            """
+        case .review:
+            return """
+            Review the reference file. Do not rewrite it and do not emit a replacement program.
+            Comment on stack effects, undefined words, and control flow.
+            Cite path:line when a line number is available.
+            Put the notes in the Ask Forth reply as line comments.
+            """
+        case .port:
+            return """
+            Port the request to EditForth / 64Forth (ANS-style ITC, 64-bit cells).
+            Prefer high-level Forth. Prefer CREATE / ALLOT unless the request asks for ALLOCATE.
+            After boot the search order is FORTH FORTH.
+            Name any word you could not map. Do not invent a word name to fill the gap.
+            Return loadable Forth in a ```forth fence.
+            """
+        }
+    }
+
+    /// A prompt that starts with `/explain`, `/word`, `/review`, or `/port`
+    /// selects that skill for this Ask. The rest of the prompt is the request.
+    static func splitPrompt(_ prompt: String) -> (skill: AskForthSkill?, rest: String) {
+        let trimmed = prompt.trimmingCharacters(in: .whitespacesAndNewlines)
+        for skill in AskForthSkill.allCases {
+            let slash = skill.slash
+            if trimmed.compare(slash, options: .caseInsensitive) == .orderedSame {
+                return (skill, "")
+            }
+            guard trimmed.count > slash.count else { continue }
+            let head = trimmed.prefix(slash.count)
+            guard head.compare(slash, options: .caseInsensitive) == .orderedSame else { continue }
+            let nextIndex = trimmed.index(trimmed.startIndex, offsetBy: slash.count)
+            let next = trimmed[nextIndex]
+            guard next == " " || next == "\n" || next == "\t" else { continue }
+            let rest = trimmed[trimmed.index(after: nextIndex)...]
+                .trimmingCharacters(in: .whitespacesAndNewlines)
+            return (skill, rest)
+        }
+        return (nil, trimmed)
+    }
+}
+
+struct AskForthPreface: Equatable {
+    var text: String
+    var clipped: Bool
+}
+
+struct AskForthReferenceExcerpt: Equatable {
+    var text: String
+    var clipped: Bool
+}
+
 enum AskForthSession {
     static let liveMarker = "\\ --- live ---"
     static let draftMarker = "\\ --- earlier draft ---"
     static let contextCap = 16_000
+    /// Full text kept for the newest prompts. Older prompts become one line.
+    static let recentPromptCount = 3
+    static let promptLineLimit = 160
+    static let promptBodyCap = 4_000
+    static let referenceWindowCap = 8_000
+    static let instructionCap = 4_000
+    static let defaultInstructions = """
+    EditForth / 64Forth rules for Ask Forth:
+    - Cells are 64-bit.
+    - Prefer CREATE / ALLOT for buffers.
+    - Do not use ALLOCATE unless the request asks for it.
+    - After boot the search order is FORTH FORTH.
+    - Put loadable Forth in a ```forth fence.
+    - Never write the reference file. The reply belongs in the Ask Forth session.
+    """
 
     enum Entry: Equatable {
         case prompt(text: String, reference: String?)
@@ -373,52 +477,228 @@ enum AskForthSession {
     }
 
     /// Earlier prompts and the previous live section, for a follow-up Ask.
-    static func modelPreface(entries: [Entry], previousLive: String) -> String {
+    /// The newest prompts stay verbatim. Older prompts become one line.
+    /// A long live section keeps its end, which is the Forth just written.
+    static func modelPreface(entries: [Entry], previousLive: String) -> AskForthPreface {
+        var clipped = false
         var parts: [String] = [
             "This continues an Ask Forth session. Reply with only the new live Forth for the new request. Do not repeat the header, earlier prompts, or earlier drafts. The host comments out the previous live section; your reply is the only Forth INCLUDE loads."
         ]
-        var promptBlock = ""
-        var count = 0
+        var prompts: [(index: Int, text: String, reference: String?)] = []
         for entry in entries {
             guard case .prompt(let text, let reference) = entry else { continue }
-            count += 1
-            if !promptBlock.isEmpty { promptBlock += "\n" }
-            promptBlock += "\(count). "
-            if let reference, !reference.isEmpty {
-                promptBlock += "[reference: \(reference)] "
-            }
-            promptBlock += text
+            prompts.append((prompts.count + 1, text, reference))
         }
-        if count > 0 {
+        if !prompts.isEmpty {
+            let olderCount = max(0, prompts.count - recentPromptCount)
+            let older = prompts.prefix(olderCount)
+            let recent = prompts.suffix(prompts.count - olderCount)
+            if !older.isEmpty {
+                clipped = true
+                var lines = "Earlier prompts (one line each):\n"
+                for item in older {
+                    lines += "\(item.index). \(oneLine(item.text, limit: promptLineLimit))\n"
+                }
+                parts.append(lines.trimmingCharacters(in: .newlines))
+            }
+            var promptBlock = ""
+            for item in recent {
+                if !promptBlock.isEmpty { promptBlock += "\n" }
+                promptBlock += "\(item.index). "
+                if let reference = item.reference, !reference.isEmpty {
+                    promptBlock += "[reference: \(reference)] "
+                }
+                let body = clipTail(item.text, cap: promptBodyCap, note: "[earlier prompt text omitted — showing the end]\n")
+                if body.clipped { clipped = true }
+                promptBlock += body.text
+            }
             parts.append("Earlier prompts:\n" + promptBlock)
         }
         let live = trimBoundingNewlines(previousLive)
         if !live.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
-            var shown = live
-            if shown.count > contextCap {
-                shown = String(shown.prefix(contextCap)) + "\n[truncated — previous live Forth continues]"
-            }
-            parts.append("Previous live Forth:\n" + shown)
+            let body = clipTail(live, cap: contextCap, note: "[earlier live Forth omitted — showing the end]\n")
+            if body.clipped { clipped = true }
+            parts.append("Previous live Forth:\n" + body.text)
         }
-        return parts.joined(separator: "\n\n")
+        return AskForthPreface(text: parts.joined(separator: "\n\n"), clipped: clipped)
     }
 
-    /// `contents == nil` means the file could not be read. Ask still proceeds.
-    static func referenceContextBlock(path: String, contents: String?) -> String {
-        guard let contents else {
-            return "Read-only reference file could not be read: \(path)\nContinue without its contents."
+    /// Caret window from the reference file. The whole file is not sent.
+    /// `clipped` is true only when that window itself was cut.
+    /// `fileText == nil` means the buffer could not be read.
+    static func referenceExcerpt(
+        path: String,
+        fileText: String?,
+        window: String,
+        startLine: Int,
+        endLine: Int,
+        lineCount: Int
+    ) -> AskForthReferenceExcerpt {
+        guard let fileText else {
+            return AskForthReferenceExcerpt(
+                text: "Read-only reference file could not be read: \(path)\nContinue without its contents.",
+                clipped: false
+            )
         }
-        var body = contents
-        var note = ""
-        if body.count > contextCap {
-            body = String(body.prefix(contextCap))
-            note = "\n[truncated — reference file continues beyond \(contextCap) characters]"
-        }
-        return """
+        let intro = """
         Read-only reference file (never write this file; put suggestions only in the Ask Forth reply):
         Path: \(path)
-        \(body)\(note)
         """
+        if fileText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+            return AskForthReferenceExcerpt(text: intro + "\nThe file is empty.", clipped: false)
+        }
+        let shown = clipHead(window, cap: referenceWindowCap, note: "\n[truncated — caret excerpt continues]")
+        let span = lineCount > 0 ? "Lines \(startLine)–\(endLine) of \(lineCount), around the caret:" : "Around the caret:"
+        return AskForthReferenceExcerpt(
+            text: intro + "\n" + span + "\n" + shown.text,
+            clipped: shown.clipped
+        )
+    }
+
+    /// Keep the start of a user instruction file. Rules are written at the top.
+    static func cappedInstructions(_ text: String) -> (text: String, clipped: Bool) {
+        let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        if trimmed.isEmpty { return ("", false) }
+        let shown = clipHead(trimmed, cap: instructionCap, note: "\n[truncated — instructions continue]")
+        return (shown.text, shown.clipped)
+    }
+
+    static func hasEarlierDraft(_ text: String) -> Bool {
+        parse(text).archive.contains(draftMarker)
+    }
+
+    /// Swap the last archived draft into the live section.
+    /// The current live section becomes the new last draft.
+    static func promotePreviousDraft(archive: String, live: String) -> (archive: String, live: String)? {
+        let blocks = splitDrafts(archive)
+        guard let last = blocks.last else { return nil }
+        let restored = uncommentDraft(last)
+        let earlier = blocks.dropLast().map { trimBoundingNewlines($0) }.filter { !$0.isEmpty }
+        let prior = earlier.joined(separator: "\n\n")
+        let newArchive = combineArchive(existing: prior, added: archiveLive(live))
+        return (newArchive, restored)
+    }
+
+    /// Rewrite the body after the `{` closer. The header stays as it is.
+    static func replacingBody(in text: String, archive: String, live: String) -> String {
+        let lines = splitLines(normalizeNewlines(text))
+        var header: [String] = []
+        var sawCloser = false
+        for line in lines {
+            header.append(line)
+            if line.trimmingCharacters(in: .whitespaces) == "{" {
+                sawCloser = true
+                break
+            }
+        }
+        let liveBody = trimBoundingNewlines(live)
+        let body = liveBody.isEmpty ? "" : liveBody + "\n"
+        guard sawCloser else {
+            return renderPrefix(header: "", archive: archive) + body
+        }
+        let headerText = header.joined(separator: "\n") + "\n"
+        return renderPrefix(header: headerText, archive: archive) + body
+    }
+
+    /// Case-insensitive line search. Hits include a few neighboring lines.
+    static func searchReference(query: String, path: String, contents: String, maxHits: Int = 8, contextLines: Int = 2) -> String {
+        let needle = query.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !needle.isEmpty else { return "Error: missing query" }
+        let lines = splitLines(normalizeNewlines(contents))
+        let folded = needle.folding(options: [.caseInsensitive, .diacriticInsensitive], locale: .current)
+        var hits: [Int] = []
+        for (index, line) in lines.enumerated() {
+            let hay = line.folding(options: [.caseInsensitive, .diacriticInsensitive], locale: .current)
+            if hay.contains(folded) {
+                hits.append(index)
+                if hits.count == maxHits { break }
+            }
+        }
+        if hits.isEmpty {
+            return "Reference: no hits for “\(needle)” in \(path)."
+        }
+        var blocks: [String] = []
+        blocks.append("Reference search \(path) — \(hits.count) hit(s) for “\(needle)”:")
+        var covered = Set<Int>()
+        for hit in hits {
+            let start = max(0, hit - contextLines)
+            let end = min(lines.count - 1, hit + contextLines)
+            var chunk = ""
+            for index in start...end where !covered.contains(index) {
+                covered.insert(index)
+                let raw = lines[index]
+                let shown = raw.count > 200 ? String(raw.prefix(200)) + "…" : raw
+                let mark = index == hit ? ">" : " "
+                chunk += String(format: "%@%5d| %@\n", mark, index + 1, shown)
+            }
+            if !chunk.isEmpty { blocks.append(chunk.trimmingCharacters(in: .newlines)) }
+        }
+        if hits.count == maxHits {
+            blocks.append("Stopped after \(maxHits) hits.")
+        }
+        return blocks.joined(separator: "\n\n")
+    }
+
+    static func sessionMenuLabel(text: String, filename: String) -> String {
+        let doc = parse(text)
+        for entry in doc.entries {
+            guard case .prompt(let prompt, _) = entry else { continue }
+            let line = oneLine(prompt, limit: 72)
+            if line.isEmpty { continue }
+            return "\(filename) — \(line)"
+        }
+        return filename
+    }
+
+    static func oneLine(_ text: String, limit: Int) -> String {
+        let flat = text
+            .split(whereSeparator: \.isWhitespace)
+            .joined(separator: " ")
+        if flat.count <= limit { return flat }
+        return String(flat.prefix(limit)) + "…"
+    }
+
+    private static func clipTail(_ text: String, cap: Int, note: String) -> (text: String, clipped: Bool) {
+        if text.count <= cap { return (text, false) }
+        return (note + String(text.suffix(cap)), true)
+    }
+
+    private static func clipHead(_ text: String, cap: Int, note: String) -> (text: String, clipped: Bool) {
+        if text.count <= cap { return (text, false) }
+        return (String(text.prefix(cap)) + note, true)
+    }
+
+    private static func splitDrafts(_ archive: String) -> [String] {
+        let lines = splitLines(normalizeNewlines(trimBoundingNewlines(archive)))
+        var blocks: [[String]] = []
+        var current: [String] = []
+        var saw = false
+        for line in lines {
+            if isExactMarker(line, draftMarker) {
+                if saw && !current.isEmpty {
+                    blocks.append(current)
+                }
+                current = [line]
+                saw = true
+            } else if saw {
+                current.append(line)
+            }
+        }
+        if saw && !current.isEmpty { blocks.append(current) }
+        return blocks.map { $0.joined(separator: "\n") }
+    }
+
+    private static func uncommentDraft(_ block: String) -> String {
+        var lines = splitLines(normalizeNewlines(block))
+        if let first = lines.first, isExactMarker(first, draftMarker) {
+            lines.removeFirst()
+        }
+        let body = lines.map { line -> String in
+            if line == "\\" { return "" }
+            if line.hasPrefix("\\ ") { return String(line.dropFirst(2)) }
+            return line
+        }
+        return trimBoundingNewlines(body.joined(separator: "\n"))
     }
 
     // MARK: - Header safety
@@ -825,13 +1105,99 @@ enum AskForthSessionTestMain {
             entries: [.prompt(text: "first", reference: "/tmp/a.fth")],
             previousLive: ": ONE  1 ;"
         )
-        check("preface has prompt", preface.contains("1. [reference: /tmp/a.fth] first"), preface)
-        check("preface has live", preface.contains(": ONE  1 ;"))
+        check("preface has prompt", preface.text.contains("1. [reference: /tmp/a.fth] first"), preface.text)
+        check("preface has live", preface.text.contains(": ONE  1 ;"))
+        check("short preface not clipped", !preface.clipped)
 
-        let missing = AskForthSession.referenceContextBlock(path: "/tmp/missing.fth", contents: nil)
-        check("missing reference", missing.contains("could not be read"))
-        let big = AskForthSession.referenceContextBlock(path: "/tmp/a.fth", contents: String(repeating: "Z", count: 20_000))
-        check("reference capped", big.contains("truncated") && big.count < 20_000)
+        let oldPrompt = "OLDPROMPT " + String(repeating: "x", count: 400)
+        let longLive = String(repeating: "A", count: AskForthSession.contextCap) + "TAIL"
+        let longPreface = AskForthSession.modelPreface(
+            entries: [
+                .prompt(text: oldPrompt, reference: nil),
+                .prompt(text: "second", reference: nil),
+                .prompt(text: "third", reference: nil),
+                .prompt(text: "fourth", reference: nil),
+            ],
+            previousLive: longLive
+        )
+        check("preface clipped", longPreface.clipped)
+        check("keeps live tail", longPreface.text.contains("TAIL"), String(longPreface.text.suffix(20)))
+        check("drops live head", !longPreface.text.contains(String(repeating: "A", count: AskForthSession.contextCap)))
+        check("older prompt is one line", longPreface.text.contains("Earlier prompts (one line each):"), longPreface.text)
+        check("older prompt not full", !longPreface.text.contains(oldPrompt), "old prompt leaked")
+        check("recent prompt kept", longPreface.text.contains("4. fourth"))
+
+        let missing = AskForthSession.referenceExcerpt(
+            path: "/tmp/missing.fth",
+            fileText: nil,
+            window: "",
+            startLine: 0,
+            endLine: 0,
+            lineCount: 0
+        )
+        check("missing reference", missing.text.contains("could not be read"))
+        let window = "LINE"
+        let big = AskForthSession.referenceExcerpt(
+            path: "/tmp/a.fth",
+            fileText: String(repeating: "Z", count: 20_000),
+            window: window,
+            startLine: 10,
+            endLine: 12,
+            lineCount: 400
+        )
+        check("reference is the window", big.text.contains("LINE") && big.text.contains("Lines 10–12 of 400"), big.text)
+        check("reference omits the file", !big.text.contains(String(repeating: "Z", count: 20)), big.text)
+        check("window not a clip", !big.clipped)
+        let cut = AskForthSession.referenceExcerpt(
+            path: "/tmp/a.fth",
+            fileText: "full",
+            window: String(repeating: "Q", count: AskForthSession.referenceWindowCap + 50),
+            startLine: 1,
+            endLine: 2,
+            lineCount: 2
+        )
+        check("window clipped", cut.clipped && cut.text.contains("caret excerpt continues"))
+
+        let rules = AskForthSession.cappedInstructions(String(repeating: "R", count: 5_000))
+        check("instructions clipped", rules.clipped && rules.text.hasPrefix("RRR") && rules.text.contains("instructions continue"))
+
+        let draftFile = AskForthSession.renderPrefix(header: header2, archive: combined) + ": THREE  3 ;\n"
+        check("has draft", AskForthSession.hasEarlierDraft(draftFile))
+        let promoted = AskForthSession.promotePreviousDraft(
+            archive: AskForthSession.parse(draftFile).archive,
+            live: AskForthSession.parse(draftFile).live
+        )
+        check("promoted", promoted != nil)
+        if let promoted {
+            check("restored last draft", promoted.live.contains(": TWO  2 ;"), promoted.live)
+            check("live became draft", promoted.archive.contains("\\ : THREE  3 ;"), promoted.archive)
+            let swapped = AskForthSession.replacingBody(in: draftFile, archive: promoted.archive, live: promoted.live)
+            let swappedDoc = AskForthSession.parse(swapped)
+            check("swap live", swappedDoc.live.contains(": TWO  2 ;"), swappedDoc.live)
+            check("swap still has one", swappedDoc.archive.contains(": ONE"), swappedDoc.archive)
+        }
+        let emptyDraft = AskForthSession.archiveLive(": A ;\n\n: B { ;")
+        let round = AskForthSession.promotePreviousDraft(archive: emptyDraft, live: ": NOW ;")
+        check("uncomment empty line", round?.live == ": A ;\n\n: B { ;", round?.live ?? "")
+
+        let found = AskForthSession.searchReference(
+            query: "dup",
+            path: "/tmp/a.fth",
+            contents: ": DEMO\n  DUP\n  +\n;\n"
+        )
+        check("search hits dup", found.contains(">    2|") && found.contains("DUP"), found)
+        check("search misses", AskForthSession.searchReference(query: "swap", path: "/tmp/a.fth", contents: "DUP").contains("no hits"))
+
+        let explained = AskForthSkill.splitPrompt("  /explain  what does DUP do")
+        check("slash explain", explained.skill == .explain && explained.rest == "what does DUP do", explained.rest)
+        let worded = AskForthSkill.splitPrompt("/word\nmake a word")
+        check("slash word", worded.skill == .word && worded.rest == "make a word", worded.rest)
+        let plain = AskForthSkill.splitPrompt("explain DUP")
+        check("no slash", plain.skill == nil && plain.rest == "explain DUP")
+        let porting = AskForthSkill.splitPrompt("/porting the file")
+        check("slash boundary", porting.skill == nil)
+        let label = AskForthSession.sessionMenuLabel(text: file1, filename: "AskForth-1.fth")
+        check("menu label", label.contains("AskForth-1.fth") && label.contains("use (brace)"), label)
 
         if failed != 0 {
             print("\(failed) failed")

@@ -18,6 +18,7 @@ final class AIAssistantModel: ObservableObject {
     static let webSearchKey = "aiAssistantWebSearch"
     static let toolAgentKey = "aiAssistantToolAgent"
     static let showAgentTranscriptKey = "aiAssistantShowAgentTranscript"
+    static let skillKey = "askForthSkill"
 
     @Published var prompt: String = ""
     /// Latest model segment (current Ask or Fix body) — used by Eval Reply and Agent Fix.
@@ -37,6 +38,12 @@ final class AIAssistantModel: ObservableObject {
     @Published var useToolAgent: Bool
     /// When true, show the headless --agent transcript box.
     @Published var showAgentTranscript: Bool
+    /// Skill picker. Empty means no skill. A `/explain` prompt overrides this for one Ask.
+    @Published var skillRaw: String
+    /// Tool agent `ask_user`. Empty when no question is waiting.
+    @Published var pendingQuestion: String = ""
+    @Published var pendingOptions: [String] = []
+    @Published var pendingAnswerDraft: String = ""
     /// Open editor file sent as read-only context. Empty means (none).
     @Published var referenceFilePath: String
     /// Active profile id (panel picker). Details edited in Models….
@@ -65,6 +72,12 @@ final class AIAssistantModel: ObservableObject {
     private var pendingReferencePath: String?
     /// Prepended to the done status when this Ask had to start a new file.
     private var sessionStatusPrefix: String = ""
+    /// Set when a follow-up drops older prompts or the start of the live section.
+    private var pendingPrefaceClipped = false
+    /// Set when the instruction file was cut. Combined into `· context clipped`.
+    private var turnContextClipped = false
+    /// Resumed by Answer or Stop while `ask_user` is waiting.
+    private var answerWait: CheckedContinuation<String, Error>?
 
     static let sessionFileKey = "askForthSessionFilePath"
     static let referenceFileKey = "askForthReferenceFilePath"
@@ -95,6 +108,11 @@ final class AIAssistantModel: ObservableObject {
         // Default off (slower; model-driven browsing).
         self.useToolAgent = UserDefaults.standard.bool(forKey: Self.toolAgentKey)
         self.showAgentTranscript = UserDefaults.standard.bool(forKey: Self.showAgentTranscriptKey)
+        var skill = UserDefaults.standard.string(forKey: Self.skillKey) ?? ""
+        if AskForthSkill(rawValue: skill) == nil {
+            skill = ""
+        }
+        self.skillRaw = skill
         self.referenceFilePath = UserDefaults.standard.string(forKey: Self.referenceFileKey) ?? ""
         if let path = UserDefaults.standard.string(forKey: Self.sessionFileKey), !path.isEmpty {
             let url = URL(fileURLWithPath: path).standardizedFileURL
@@ -268,11 +286,57 @@ final class AIAssistantModel: ObservableObject {
 
     /// Cancel the in-flight Ask / Enhance / headless-agent job and clear busy state.
     func stop() {
-        guard isBusy || activeJob != nil else { return }
+        guard isBusy || activeJob != nil || answerWait != nil else { return }
+        cancelPendingAnswer()
         activeJob?.cancel()
         activeJob = nil
         isBusy = false
         status = "Stopped."
+    }
+
+    var hasPendingQuestion: Bool { !pendingQuestion.isEmpty }
+
+    /// Skill selected in the panel. A slash at the start of the Prompt wins for that Ask.
+    var selectedSkill: AskForthSkill? { AskForthSkill(rawValue: skillRaw) }
+
+    func persistSkill() {
+        if AskForthSkill(rawValue: skillRaw) == nil {
+            skillRaw = ""
+        }
+        UserDefaults.standard.set(skillRaw, forKey: Self.skillKey)
+    }
+
+    func submitPendingAnswer(_ text: String) {
+        let answer = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !answer.isEmpty, answerWait != nil else { return }
+        pendingQuestion = ""
+        pendingOptions = []
+        pendingAnswerDraft = ""
+        let continuation = answerWait
+        answerWait = nil
+        continuation?.resume(returning: answer)
+    }
+
+    private func cancelPendingAnswer() {
+        pendingQuestion = ""
+        pendingOptions = []
+        pendingAnswerDraft = ""
+        let continuation = answerWait
+        answerWait = nil
+        continuation?.resume(throwing: CancellationError())
+    }
+
+    private func waitForUserAnswer(question: String, options: [String]) async throws -> String {
+        if answerWait != nil {
+            cancelPendingAnswer()
+        }
+        pendingQuestion = question
+        pendingOptions = options
+        pendingAnswerDraft = ""
+        status = "Question: \(question)"
+        return try await withCheckedThrowingContinuation { continuation in
+            answerWait = continuation
+        }
     }
 
     private func attachJob(_ task: Task<Void, Never>) {
@@ -336,6 +400,7 @@ final class AIAssistantModel: ObservableObject {
         pendingSessionPreface = ""
         pendingReferencePath = nil
         sessionStatusPrefix = ""
+        pendingPrefaceClipped = false
         reply = ""
         agentTranscript = ""
         status = message ?? "New session. The next Ask starts a new file. The previous file was kept."
@@ -378,9 +443,16 @@ final class AIAssistantModel: ObservableObject {
 
     func ask(workspace: WorkspaceModel) {
         guard !isBusy else { return }
-        let userPrompt = prompt.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !userPrompt.isEmpty else {
+        let rawPrompt = prompt.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !rawPrompt.isEmpty else {
             status = "Enter a question or capture editor context first."
+            return
+        }
+        let split = AskForthSkill.splitPrompt(rawPrompt)
+        let skill = split.skill ?? selectedSkill
+        let userPrompt = split.skill != nil ? split.rest : rawPrompt
+        guard !userPrompt.isEmpty else {
+            status = "Add a question after \(skill?.slash ?? "the skill")."
             return
         }
         // New question: drop the previous Eval transcript so Show Agent Transcript is not stale.
@@ -393,11 +465,14 @@ final class AIAssistantModel: ObservableObject {
         let continuing = sessionFileIsPresent
         let fileHint = reference.map { URL(fileURLWithPath: $0).lastPathComponent }
         let destination: StreamDestination = continuing
-            ? .continueSession(prompt: userPrompt, referencePath: reference)
-            : .newSession(prompt: userPrompt, referencePath: reference)
+            ? .continueSession(prompt: rawPrompt, referencePath: reference)
+            : .newSession(prompt: rawPrompt, referencePath: reference)
         runCompletion(
             workspace: workspace,
-            system: Self.systemPrompt(fileName: fileHint, continuing: continuing),
+            system: augmentedSystem(
+                Self.systemPrompt(fileName: fileHint, continuing: continuing),
+                skill: skill
+            ),
             user: userPrompt,
             ragQuery: userPrompt,
             destination: destination,
@@ -439,10 +514,13 @@ final class AIAssistantModel: ObservableObject {
         let fileHint = reference.map { URL(fileURLWithPath: $0).lastPathComponent }
         runCompletion(
             workspace: workspace,
-            system: Self.systemPrompt(fileName: fileHint, continuing: true)
-                + "\nYou are correcting Forth that failed or needs improvement after a real kernel eval."
-                + " Prefer System/Reference stack effects and Sample idioms when they match."
-                + " Do not claim a fix unless the change is concrete; keep stack comments accurate.",
+            system: augmentedSystem(
+                Self.systemPrompt(fileName: fileHint, continuing: true)
+                    + "\nYou are correcting Forth that failed or needs improvement after a real kernel eval."
+                    + " Prefer System/Reference stack effects and Sample idioms when they match."
+                    + " Do not claim a fix unless the change is concrete; keep stack comments accurate.",
+                skill: nil
+            ),
             user: parts.joined(separator: "\n\n"),
             ragQuery: ragQuery,
             destination: .enhanceReply(referencePath: reference),
@@ -546,11 +624,12 @@ final class AIAssistantModel: ObservableObject {
 
             // Session history and the read-only reference go to the model only.
             // Web search still uses the Prompt box, not the reference file or the session.
-            let sessionBits: (String, String, String) = await MainActor.run {
+            let sessionBits: (String, String, String, Bool) = await MainActor.run {
                 let preface = self.pendingSessionPreface
-                let block = self.referenceContextBlock(in: workspace, path: self.pendingReferencePath)
+                let reference = self.referenceExcerpt(in: workspace, toolsEnabled: useTools)
                 let stack = self.stackModelReport(user: user, preface: preface, workspace: workspace)
-                return (preface, block, stack)
+                let clipped = self.turnContextClipped || self.pendingPrefaceClipped || reference.clipped
+                return (preface, reference.text, stack, clipped)
             }
             if !sessionBits.0.isEmpty {
                 contextPrefix += sessionBits.0 + "\n\n"
@@ -559,6 +638,9 @@ final class AIAssistantModel: ObservableObject {
                 contextPrefix += sessionBits.1 + "\n\n"
             }
             let stackReport = sessionBits.2
+            if sessionBits.3 {
+                contextNote += " · context clipped"
+            }
 
             // Tool agent decides when to browse/search; skip automatic URL/web pre-fetch.
             if !useTools {
@@ -682,11 +764,22 @@ final class AIAssistantModel: ObservableObject {
             do {
                 let text: String
                 if useTools {
+                    let referenceFile = await MainActor.run {
+                        self.referenceFileSnapshot(in: workspace)
+                    }
                     let result = try await AskForthToolAgent.run(
                         client: client,
                         system: effectiveSystem,
                         user: finalUser,
                         model: model,
+                        reference: referenceFile,
+                        onAskUser: { question, options in
+                            let answer = try await self.waitForUserAnswer(question: question, options: options)
+                            await MainActor.run {
+                                self.recordQuestionAnswer(question: question, answer: answer, in: workspace)
+                            }
+                            return answer
+                        },
                         onStatus: { note in
                             self.status = note
                         },
@@ -1001,6 +1094,7 @@ final class AIAssistantModel: ObservableObject {
         }
         rememberSession(tab)
         pendingSessionPreface = ""
+        pendingPrefaceClipped = false
         pendingReferencePath = reference
         sessionSnapshot = nil
         status = "Streaming into \(tab.fileURL?.lastPathComponent ?? "AskForth")…"
@@ -1018,13 +1112,16 @@ final class AIAssistantModel: ObservableObject {
         let parsed = AskForthSession.parse(previous)
         var entries = parsed.entries
         if let newPrompt {
-            pendingSessionPreface = AskForthSession.modelPreface(
+            let preface = AskForthSession.modelPreface(
                 entries: parsed.entries,
                 previousLive: parsed.live
             )
+            pendingSessionPreface = preface.text
+            pendingPrefaceClipped = preface.clipped
             entries.append(.prompt(text: newPrompt, reference: reference))
         } else {
             pendingSessionPreface = ""
+            pendingPrefaceClipped = false
         }
         if let enhanceNote {
             entries.append(.note(enhanceNote))
@@ -1085,6 +1182,15 @@ final class AIAssistantModel: ObservableObject {
         if useToolAgent {
             lines.append("Tool agent: on")
         }
+        if let skill = selectedSkill {
+            lines.append("Skill: \(skill.title)")
+        }
+        let instructionsURL = ForthMenuSupport.userTreeURL
+            .appendingPathComponent("AskForth/INSTRUCTIONS.txt")
+        if let raw = try? String(contentsOf: instructionsURL, encoding: .utf8),
+           !raw.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+            lines.append("Instructions: on")
+        }
         return lines
     }
 
@@ -1106,16 +1212,187 @@ final class AIAssistantModel: ObservableObject {
         askStreamBodyStart = (tab.text as NSString).length
     }
 
-    private func referenceContextBlock(in workspace: WorkspaceModel, path: String?) -> String {
-        guard let path, !path.isEmpty else { return "" }
-        let tab = workspace.tabs.first { $0.fileURL?.standardizedFileURL.path == path }
-        let contents: String?
-        if let tab {
-            contents = tab.text
-        } else {
-            contents = try? String(contentsOf: URL(fileURLWithPath: path), encoding: .utf8)
+    private func referenceExcerpt(in workspace: WorkspaceModel, toolsEnabled: Bool) -> AskForthReferenceExcerpt {
+        guard let path = pendingReferencePath, !path.isEmpty else {
+            return AskForthReferenceExcerpt(text: "", clipped: false)
         }
-        return AskForthSession.referenceContextBlock(path: path, contents: contents)
+        guard let tab = workspace.tabs.first(where: { $0.fileURL?.standardizedFileURL.path == path }) else {
+            return AskForthSession.referenceExcerpt(
+                path: path,
+                fileText: nil,
+                window: "",
+                startLine: 0,
+                endLine: 0,
+                lineCount: 0
+            )
+        }
+        let window = tab.excerptAroundCaret(radiusLines: 40)
+        var excerpt = AskForthSession.referenceExcerpt(
+            path: path,
+            fileText: tab.text,
+            window: window.text,
+            startLine: window.startLine,
+            endLine: window.endLine,
+            lineCount: window.lineCount
+        )
+        if toolsEnabled, excerpt.text.contains("around the caret") {
+            excerpt.text += "\nsearch_reference can look up other lines in this file."
+        }
+        return excerpt
+    }
+
+    private func referenceFileSnapshot(in workspace: WorkspaceModel) -> AskForthToolAgent.ReferenceFile? {
+        guard let path = pendingReferencePath, !path.isEmpty else { return nil }
+        guard let tab = workspace.tabs.first(where: { $0.fileURL?.standardizedFileURL.path == path }) else {
+            return nil
+        }
+        var contents = tab.text
+        if contents.count > 1_000_000 {
+            contents = String(contents.prefix(1_000_000))
+        }
+        return AskForthToolAgent.ReferenceFile(path: path, contents: contents)
+    }
+
+    private func augmentedSystem(_ base: String, skill: AskForthSkill?) -> String {
+        let instructions = loadInstructions()
+        turnContextClipped = instructions.clipped
+        var system = base
+        if !instructions.text.isEmpty {
+            system += "\n\nUser instructions (Documents/EditForth/AskForth/INSTRUCTIONS.txt):\n"
+            system += instructions.text
+        }
+        if let skill {
+            let text = skillInstructions(skill).trimmingCharacters(in: .whitespacesAndNewlines)
+            if !text.isEmpty {
+                system += "\n\nSkill \(skill.title):\n" + text
+            }
+        }
+        return system
+    }
+
+    private func skillInstructions(_ skill: AskForthSkill) -> String {
+        let url = ForthMenuSupport.userTreeURL
+            .appendingPathComponent("Library/AskForth/\(skill.rawValue).txt")
+        if !FileManager.default.fileExists(atPath: url.path) {
+            seedTextFile(url, contents: skill.builtin)
+        }
+        if let text = try? String(contentsOf: url, encoding: .utf8) {
+            let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
+            if !trimmed.isEmpty { return trimmed }
+        }
+        if let bundled = bundledAskForthText("\(skill.rawValue).txt") {
+            let trimmed = bundled.trimmingCharacters(in: .whitespacesAndNewlines)
+            if !trimmed.isEmpty { return trimmed }
+        }
+        return skill.builtin
+    }
+
+    /// User rules. Missing file is seeded once from the app copy, then from the built-in text.
+    private func loadInstructions() -> (text: String, clipped: Bool) {
+        let url = ForthMenuSupport.userTreeURL.appendingPathComponent("AskForth/INSTRUCTIONS.txt")
+        if !FileManager.default.fileExists(atPath: url.path) {
+            let seeded = bundledAskForthText("INSTRUCTIONS.txt") ?? AskForthSession.defaultInstructions
+            seedTextFile(url, contents: seeded)
+        }
+        let raw = (try? String(contentsOf: url, encoding: .utf8)) ?? ""
+        return AskForthSession.cappedInstructions(raw)
+    }
+
+    private func bundledAskForthText(_ name: String) -> String? {
+        guard let url = Bundle.main.resourceURL?.appendingPathComponent("Library/AskForth/\(name)") else {
+            return nil
+        }
+        return try? String(contentsOf: url, encoding: .utf8)
+    }
+
+    private func seedTextFile(_ url: URL, contents: String) {
+        let directory = url.deletingLastPathComponent()
+        try? FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        try? contents.write(to: url, atomically: true, encoding: .utf8)
+    }
+
+    func recentSessionChoices() -> [AskForthRecentChoice] {
+        let dir = ForthMenuSupport.userTreeURL.appendingPathComponent("AskForth", isDirectory: true)
+        guard let urls = try? FileManager.default.contentsOfDirectory(
+            at: dir,
+            includingPropertiesForKeys: [.contentModificationDateKey],
+            options: [.skipsHiddenFiles]
+        ) else { return [] }
+        let files = urls.filter {
+            $0.lastPathComponent.hasPrefix("AskForth-") && $0.pathExtension.lowercased() == "fth"
+        }
+        let sorted = files.sorted { lhs, rhs in
+            let left = (try? lhs.resourceValues(forKeys: [.contentModificationDateKey]).contentModificationDate) ?? .distantPast
+            let right = (try? rhs.resourceValues(forKeys: [.contentModificationDateKey]).contentModificationDate) ?? .distantPast
+            return left > right
+        }
+        return sorted.prefix(20).map { url in
+            let text = (try? String(contentsOf: url, encoding: .utf8)) ?? ""
+            return AskForthRecentChoice(
+                path: url.standardizedFileURL.path,
+                label: AskForthSession.sessionMenuLabel(text: text, filename: url.lastPathComponent)
+            )
+        }
+    }
+
+    func openRecentSession(path: String, workspace: WorkspaceModel) {
+        guard !isBusy else { return }
+        let url = URL(fileURLWithPath: path).standardizedFileURL
+        guard sessionFileIsInAskForthFolder(url), FileManager.default.fileExists(atPath: url.path) else {
+            status = "That Ask Forth file is missing."
+            return
+        }
+        guard let tab = workspace.openURL(url, viewMode: false, line: nil) else {
+            status = "Could not open \(url.lastPathComponent)."
+            return
+        }
+        rememberSession(tab)
+        reply = AskForthSession.parse(tab.text).live
+            .trimmingCharacters(in: .whitespacesAndNewlines)
+        agentTranscript = ""
+        status = "Session \(url.lastPathComponent)."
+    }
+
+    func sessionHasEarlierDraft(in workspace: WorkspaceModel) -> Bool {
+        guard let text = currentSessionText(in: workspace) else { return false }
+        return AskForthSession.hasEarlierDraft(text)
+    }
+
+    func promotePreviousDraft(in workspace: WorkspaceModel) {
+        guard !isBusy else { return }
+        guard let tab = resolveAskOutputTab(in: workspace) else {
+            status = "No Ask Forth session."
+            return
+        }
+        let parsed = AskForthSession.parse(tab.text)
+        guard let swapped = AskForthSession.promotePreviousDraft(archive: parsed.archive, live: parsed.live) else {
+            status = "No earlier draft."
+            return
+        }
+        tab.text = AskForthSession.replacingBody(in: tab.text, archive: swapped.archive, live: swapped.live)
+        tab.isDirty = true
+        _ = workspace.saveTab(tab)
+        reply = swapped.live.trimmingCharacters(in: .whitespacesAndNewlines)
+        status = "Previous draft is live."
+    }
+
+    private func recordQuestionAnswer(question: String, answer: String, in workspace: WorkspaceModel) {
+        guard let tab = resolveAskOutputTab(in: workspace) else { return }
+        let parsed = AskForthSession.parse(tab.text)
+        var entries = parsed.entries
+        entries.append(.prompt(
+            text: "Question: \(question)\nAnswer: \(answer)",
+            reference: pendingReferencePath
+        ))
+        let header = makeSessionHeader(
+            entries: entries,
+            sessionReference: pendingReferencePath ?? lastReference(in: entries)
+        )
+        let prefix = AskForthSession.renderPrefix(header: header, archive: parsed.archive)
+        tab.text = prefix
+        tab.isDirty = true
+        askStreamBodyStart = (prefix as NSString).length
+        _ = workspace.saveTab(tab)
     }
 
     /// Trace from an empty stack. Prefer the new request, then the session
@@ -1233,7 +1510,7 @@ final class AIAssistantModel: ObservableObject {
             lines.append("This is a continuation of an Ask Forth session. The host owns the file header and comments out earlier drafts. Reply with only the new live Forth for the latest request. Do not repeat the header, the prompt log, or earlier drafts.")
         }
         if let fileName, !fileName.isEmpty {
-            lines.append("The user has a read-only reference file open: \(fileName). Do not write that file. Put suggestions only in your reply.")
+            lines.append("The user has a read-only reference file open: \(fileName). The excerpt is the lines around the caret, not the whole file. Do not write that file. Put suggestions only in your reply.")
         }
         return lines.joined(separator: "\n")
     }
@@ -1278,7 +1555,64 @@ final class AIAssistantModel: ObservableObject {
 
 // MARK: - EditorTab helpers
 
+struct AskForthRecentChoice: Identifiable, Equatable {
+    var id: String { path }
+    var path: String
+    var label: String
+}
+
 extension EditorTab {
+    /// Lines around the caret, expanded to cover a short selection.
+    /// Line numbers are 1-based. `lineCount` is 0 when the buffer is empty.
+    func excerptAroundCaret(radiusLines: Int = 40) -> (text: String, startLine: Int, endLine: Int, lineCount: Int) {
+        let ns = text as NSString
+        if ns.length == 0 { return ("", 0, 0, 0) }
+        var lineStarts: [Int] = [0]
+        var index = 0
+        while index < ns.length {
+            var lineStart = 0
+            var lineEnd = 0
+            var contentsEnd = 0
+            ns.getLineStart(&lineStart, end: &lineEnd, contentsEnd: &contentsEnd, for: NSRange(location: index, length: 0))
+            if lineEnd <= index { break }
+            if lineEnd < ns.length {
+                lineStarts.append(lineEnd)
+            }
+            index = lineEnd
+        }
+        let lineCount = lineStarts.count
+        let caret = min(max(0, selection.location), ns.length)
+        var line = lineCount - 1
+        for i in 0..<lineCount {
+            let next = (i + 1 < lineCount) ? lineStarts[i + 1] : ns.length + 1
+            if caret < next {
+                line = i
+                break
+            }
+        }
+        var endLine = line
+        if selection.length > 0 {
+            let endCaret = min(ns.length, selection.location + selection.length)
+            for i in line..<lineCount {
+                let next = (i + 1 < lineCount) ? lineStarts[i + 1] : ns.length + 1
+                if endCaret <= next {
+                    endLine = i
+                    break
+                }
+                endLine = i
+            }
+        }
+        if endLine - line > 80 {
+            endLine = line
+        }
+        let start = max(0, line - radiusLines)
+        let end = min(lineCount - 1, endLine + radiusLines)
+        let startUTF = lineStarts[start]
+        let endUTF = (end + 1 < lineCount) ? lineStarts[end + 1] : ns.length
+        let raw = ns.substring(with: NSRange(location: startUTF, length: max(0, endUTF - startUTF)))
+        return (raw, start + 1, end + 1, lineCount)
+    }
+
     /// Selected text, or nil when the selection is empty.
     func selectedText() -> String? {
         let ns = text as NSString

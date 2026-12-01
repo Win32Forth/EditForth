@@ -2,7 +2,8 @@
 //  AskForthToolAgent.swift
 //  EditForth
 //
-//  Opt-in tool loop for Ask Forth: stack_effect, web_search, fetch_url, library_search.
+//  Opt-in tool loop for Ask Forth: stack_effect, web_search, fetch_url,
+//  library_search, search_reference, and one ask_user question.
 //
 
 import Foundation
@@ -67,15 +68,50 @@ enum AskForthToolAgent {
                 ],
                 "required": ["query"]
             ]
+        ),
+        LLMToolDefinition(
+            name: "search_reference",
+            description: "Search the read-only reference file already open in the editor. Returns matching lines with line numbers. Use this for a word or phrase that is not in the caret excerpt. Does not modify the file.",
+            parametersJSONSchema: [
+                "type": "object",
+                "properties": [
+                    "query": [
+                        "type": "string",
+                        "description": "Text to find in the reference file"
+                    ]
+                ],
+                "required": ["query"]
+            ]
+        ),
+        LLMToolDefinition(
+            name: "ask_user",
+            description: "Ask the user one question before writing Forth, when the request is too broad to answer (buffer size, file versus memory, vocabulary). Provide 2 or 3 short options. Call this at most once per Ask, then write the reply from the user's answer. Do not call it for a request that is already specific.",
+            parametersJSONSchema: [
+                "type": "object",
+                "properties": [
+                    "question": [
+                        "type": "string",
+                        "description": "One short question"
+                    ],
+                    "options": [
+                        "type": "array",
+                        "items": ["type": "string"],
+                        "description": "Two or three short choices"
+                    ]
+                ],
+                "required": ["question", "options"]
+            ]
         )
     ]
 
     /// Extra system guidance when tools are enabled.
     static func systemAddon() -> String {
         """
-        You may call tools when they help answer accurately: stack_effect, web_search, fetch_url, library_search.
+        You may call tools when they help answer accurately: stack_effect, web_search, fetch_url, library_search, search_reference, ask_user.
         You may call stack_effect to check a definition you are about to write. Pass the colon definition, or a fragment such as DUP +. Copy a comment marked copy. If the result says not inferred, say so instead of guessing a stack comment.
         Prefer library_search for local Sample/Reference knowledge (including Forth-2012 stack effects); use web_search or fetch_url only when Library is insufficient.
+        search_reference reads only the open reference file. Use it when the caret excerpt does not contain the word you need.
+        If the request is too broad to write Forth, call ask_user once with 2 or 3 options, wait for the answer, then write the reply. Do not call ask_user more than once.
         After tools return, ground the answer in tool and Library results. Do not invent tool results, word names, or stack diagrams. A Stack model result overrides a Library excerpt for that definition.
         If library_search returns nothing useful, say so rather than fabricating 64Forth APIs.
         """
@@ -89,11 +125,18 @@ enum AskForthToolAgent {
     }
 
     /// Multi-round chat with tools; streams only the final text answer via `onDelta`.
+    struct ReferenceFile: Sendable {
+        var path: String
+        var contents: String
+    }
+
     static func run(
         client: LLMClient,
         system: String,
         user: String,
         model: String,
+        reference: ReferenceFile?,
+        onAskUser: @escaping @Sendable (String, [String]) async throws -> String,
         onStatus: @escaping (String) -> Void,
         onDelta: @escaping @Sendable (String) async -> Void
     ) async throws -> RunResult {
@@ -104,6 +147,7 @@ enum AskForthToolAgent {
         var transcriptLines: [String] = []
         var toolCallCount = 0
         var rounds = 0
+        var askedUser = false
 
         for round in 1...maxRounds {
             rounds = round
@@ -124,7 +168,15 @@ enum AskForthToolAgent {
                     let argSummary = summarizeArgs(call.argumentsJSON)
                     transcriptLines.append("→ \(call.name)(\(argSummary))")
                     onStatus("Tool: \(call.name)…")
-                    let resultText = await execute(call: call)
+                    let resultText: String
+                    if call.name == "ask_user" && askedUser {
+                        resultText = "Only one question is allowed for this Ask. Write the reply from the user's earlier answer."
+                    } else {
+                        resultText = try await execute(call: call, reference: reference, onAskUser: onAskUser)
+                        if call.name == "ask_user" && resultText.hasPrefix("User answered:") {
+                            askedUser = true
+                        }
+                    }
                     let capped = String(resultText.prefix(maxToolResultChars))
                     let preview = capped
                         .replacingOccurrences(of: "\n", with: " ")
@@ -185,7 +237,11 @@ enum AskForthToolAgent {
 
     // MARK: - Execute
 
-    private static func execute(call: LLMToolCall) async -> String {
+    private static func execute(
+        call: LLMToolCall,
+        reference: ReferenceFile?,
+        onAskUser: @escaping @Sendable (String, [String]) async throws -> String
+    ) async throws -> String {
         let args = parseArgs(call.argumentsJSON)
         switch call.name {
         case "web_search":
@@ -230,6 +286,29 @@ enum AskForthToolAgent {
             }
             return rag.contextBlock(maxChars: min(settings.maxChars, maxToolResultChars))
 
+        case "search_reference":
+            let query = stringArg(args, "query") ?? ""
+            guard let reference else { return "No reference file is selected." }
+            return AskForthSession.searchReference(query: query, path: reference.path, contents: reference.contents)
+
+        case "ask_user":
+            let question = String((stringArg(args, "question") ?? "").prefix(500))
+                .trimmingCharacters(in: .whitespacesAndNewlines)
+            guard !question.isEmpty else { return "Error: missing question" }
+            var options: [String] = []
+            var seen = Set<String>()
+            for raw in stringList(args, "options") {
+                let option = String(raw.trimmingCharacters(in: .whitespacesAndNewlines).prefix(80))
+                if option.isEmpty || seen.contains(option) { continue }
+                seen.insert(option)
+                options.append(option)
+                if options.count == 3 { break }
+            }
+            let answer = try await onAskUser(question, options)
+            let clean = answer.trimmingCharacters(in: .whitespacesAndNewlines)
+            if clean.isEmpty { return "The user did not answer." }
+            return "User answered: \(clean)"
+
         default:
             return "Error: unknown tool \(call.name)"
         }
@@ -243,6 +322,21 @@ enum AskForthToolAgent {
             return [:]
         }
         return obj
+    }
+
+    private static func stringList(_ args: [String: Any], _ key: String) -> [String] {
+        if let list = args[key] as? [String] { return list }
+        if let list = args[key] as? [Any] {
+            return list.compactMap { item in
+                if let text = item as? String { return text }
+                if let number = item as? NSNumber { return number.stringValue }
+                return nil
+            }
+        }
+        if let text = args[key] as? String {
+            return text.split(separator: ",").map { String($0).trimmingCharacters(in: .whitespaces) }
+        }
+        return []
     }
 
     private static func stringArg(_ args: [String: Any], _ key: String) -> String? {

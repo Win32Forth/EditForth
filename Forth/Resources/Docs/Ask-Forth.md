@@ -152,12 +152,13 @@ To **fine-tune** a local model for 64Forth style (MLX → Ollama), see repo root
    searches the web (DuckDuckGo Lite, no API key) using the Prompt text and
    adds top hit titles, URLs, and snippets to the model context.  
 6. Optionally turn on **Tool agent** (default **off**). The model may call
-   `stack_effect`, `web_search`, `fetch_url`, or `library_search` before
-   answering (Ollama tools; needs a tools-capable model such as
-   `gemma4:e4b`). `stack_effect` traces a definition or a fragment from an
-   empty data stack. Slower; use **Show Agent Transcript** to see tool
-   steps. When Tool agent is on, automatic URL fetch / web search are
-   skipped.  
+   `stack_effect`, `web_search`, `fetch_url`, `library_search`,
+   `search_reference`, or `ask_user` before answering (needs a
+   tools-capable model such as `gemma4:e4b`). `stack_effect` traces a
+   definition or a fragment from an empty data stack. `ask_user` asks
+   one question, with two or three choices, when the request is too
+   broad. Slower; use **Show Agent Transcript** to see tool steps. When
+   Tool agent is on, automatic URL fetch / web search are skipped.  
 7. Click **Ask** (below the Prompt, on the right). The first Ask creates
    **`~/Documents/EditForth/AskForth/AskForth-N.fth`**. Later Asks keep that
    file until **New session**. The host writes an F-PC block-comment header
@@ -172,11 +173,33 @@ To **fine-tune** a local model for 64Forth style (MLX → Ollama), see repo root
    stays one line. **Output folder**, beside Prompt, opens
    `~/Documents/EditForth/AskForth`.  
 7a. **Reference** is a menu of file tabs already open in the editor, or (none).
-    Ask reads that buffer and does not write the file. Changing the menu does
-    not start a new session.  
+    Ask sends the lines around that file's caret, not the whole file, and
+    does not write the file. With Tool agent on, `search_reference` can
+    look up other lines. Changing the menu does not start a new session.  
 7b. **New session** keeps the old file and the next Ask creates the next
     `AskForth-N.fth`. Save As, rename, or a missing session file does the same:
-    the next Ask does not follow the renamed tab.  
+    the next Ask does not follow the renamed tab. **Recent** reopens an
+    older `AskForth-N.fth` (labeled by its first prompt) and the next Ask
+    continues that file. **Previous draft** makes the last commented-out
+    section the live Forth and comments out the section that was live.  
+7c. **Skill** is `(none)`, **Explain**, **Word**, **Review**, or **Port**.
+    The circled i beside the menu explains each one. `(none)` adds no
+    extra instruction set. **Explain** describes the Forth and its stack
+    effects. **Word** writes one loadable definition. **Review** comments
+    on the reference file. **Port** writes the request in EditForth /
+    64Forth style. A prompt that starts with `/explain`, `/word`,
+    `/review`, or `/port` uses that skill for the one Ask. The text lives
+    in `Library/AskForth/<skill>.txt` (the user copy under
+    `~/Documents/EditForth/Library/AskForth/` wins).  
+7d. Every Ask includes `~/Documents/EditForth/AskForth/INSTRUCTIONS.txt`
+    when that file has text. The first Ask creates it from the built-in
+    rules if it is missing. Edit that file to change the rules. A follow-up
+    keeps the last three prompts in full and one line for each older
+    prompt. A long live section keeps its end. A caret excerpt longer
+    than about 8,000 characters keeps its start. When one of those is
+    cut, or the instruction file is cut, the status line says
+    `· context clipped`. Sending a caret window of a large file is
+    the usual case and does not set that note.  
 8. Click **Agent Enhance Reply** to test the live section in a headless
    `EditForth --agent` run (Library **Autoload** on). The transcript stays in
    the panel. The model’s corrected Forth replaces the live section. The header
@@ -387,6 +410,11 @@ loop** (up to four rounds):
 - `fetch_url` — Fetch one http(s) page → plain text excerpt
 - `library_search` — Library (+ Reference) excerpts via keyword / hybrid /
   semantic retrieve
+- `search_reference` — lines in the open reference file that match a
+  query, with line numbers. The file is not modified.
+- `ask_user` — one question per Ask, with up to three short choices. The
+  panel waits. The question and the answer are stored as the next
+  `\ Prompt N:` block. Stop cancels the Ask.
 
 Status notes look like `· Tools 2 call(s)/2 round(s)`. The AskForth file gets
 `\ Tool agent:` audit lines. Turn on **Show Agent Transcript** to read

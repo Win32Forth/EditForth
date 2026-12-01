@@ -128,9 +128,13 @@ struct AIAssistantPanel: View {
                 askForthInfoHint(
                     "Ask Forth",
                     """
-                    Type a prompt and click Ask. The reply is written to Documents/EditForth/AskForth/AskForth-N.fth and opened in the editor. Later Asks keep that same file: earlier drafts stay as line comments, and only the newest section is live Forth. New session keeps the old file and starts a new one on the next Ask. Renaming, moving, or Save As of that file also starts a new session; the next Ask creates a new file in the AskForth folder.
+                    Type a prompt and click Ask. The reply is written to Documents/EditForth/AskForth/AskForth-N.fth and opened in the editor. Later Asks keep that same file: earlier drafts stay as line comments, and only the newest section is live Forth. New session keeps the old file and starts a new one on the next Ask. Recent reopens an older AskForth file. Previous draft makes the last commented-out section the live Forth again. Renaming, moving, or Save As of that file also starts a new session; the next Ask creates a new file in the AskForth folder.
 
-                    Reference is an optional read-only file already open in the editor. Ask Forth never writes that file. Changing it does not start a new session.
+                    Reference is an optional read-only file already open in the editor. Ask Forth sends the lines around that file's caret, and never writes the file. Changing it does not start a new session.
+
+                    Skill adds a short instruction set (/explain, /word, /review, /port). A prompt that starts with one of those slashes uses it for that Ask. Edit the text under Documents/EditForth/Library/AskForth/. Rules in Documents/EditForth/AskForth/INSTRUCTIONS.txt are included on every Ask.
+
+                    With Tool agent on, the model may ask one question before it writes. Pick an option or type an answer. It may also search the reference file.
 
                     Agent Enhance Reply runs the latest live section in a headless 64Forth --agent, then replaces that live section. Use INCLUDE in the status strip when you want the session file in the live console. Library defaults to Library/Sample.
 
@@ -240,11 +244,12 @@ struct AIAssistantPanel: View {
 
             Toggle("Tool agent", isOn: $model.useToolAgent)
                 .font(.caption)
-                .help("Turn on when you want the model to decide to search, fetch a URL, or dig in Library before answering. Slower; needs a tools-capable model (e.g. gemma4:e4b). Use Show Agent Transcript to see tool steps. Default off — skip for ordinary Ask.")
+                .help("Turn on when you want the model to decide to search, fetch a URL, dig in Library, search the reference file, or ask one question before answering. Slower; needs a tools-capable model (e.g. gemma4:e4b). Use Show Agent Transcript to see tool steps. Default off — skip for ordinary Ask.")
                 .onChange(of: model.useToolAgent) { _, _ in
                     model.persistToolAgent()
                 }
 
+            VStack(alignment: .leading, spacing: 4) {
             HStack(spacing: 6) {
                 Text("Session")
                     .font(.caption)
@@ -255,12 +260,38 @@ struct AIAssistantPanel: View {
                     .truncationMode(.middle)
                     .help(model.askOutputFileURL?.path ?? "The next Ask creates AskForth-N.fth.")
                 Spacer(minLength: 4)
+            }
+            HStack(spacing: 6) {
+                Menu("Recent") {
+                    let choices = model.recentSessionChoices()
+                    if choices.isEmpty {
+                        Button("No AskForth files") {}
+                            .disabled(true)
+                    } else {
+                        ForEach(choices) { choice in
+                            Button(choice.label) {
+                                model.openRecentSession(path: choice.path, workspace: workspace)
+                            }
+                        }
+                    }
+                }
+                .font(.caption)
+                .fixedSize()
+                .disabled(model.isBusy)
+                .help("Reopen an AskForth file. The label is the first prompt. The next Ask continues that file.")
+                Button("Previous draft") {
+                    model.promotePreviousDraft(in: workspace)
+                }
+                .font(.caption)
+                .disabled(model.isBusy || !model.sessionHasEarlierDraft(in: workspace))
+                .help("Make the last commented-out draft the live section. The current live section becomes a comment.")
                 Button("New session") {
                     model.startNewSession()
                 }
                 .font(.caption)
                 .disabled(model.isBusy || model.askOutputFileURL == nil)
                 .help("Keep this AskForth file and start the next Ask in a new file. Does not delete the previous file.")
+            }
             }
 
             HStack(spacing: 6) {
@@ -269,7 +300,7 @@ struct AIAssistantPanel: View {
                     .foregroundStyle(.secondary)
                 askForthInfoHint(
                     "Reference",
-                    "Open a source file in the editor then select the file in the dropdown to the right to make it the reference file for this Ask Forth chat session. The Reference file remains active until deselected. Click \"New session\" to make Ask Forth start a new question/Answer session."
+                    "Open a source file in the editor, then choose it here. Ask Forth sends the lines around that file's caret and does not write the file. The choice stays until you pick (none). Recent reopens an older session. Previous draft restores the last commented-out answer. New session starts a new file on the next Ask."
                 )
                 Picker("Reference", selection: referenceSelection) {
                     Text("(none)").tag("")
@@ -280,7 +311,37 @@ struct AIAssistantPanel: View {
                 .labelsHidden()
                 .pickerStyle(.menu)
                 .frame(maxWidth: .infinity)
-                .help("Read-only file already open in the editor. Ask Forth sends it as context and never writes it. Changing this does not start a new session or rewrite earlier prompts.")
+                .help("Read-only file already open in the editor. Ask Forth sends the lines around its caret and never writes it. With Tool agent on, search_reference can look up other lines. Changing this does not start a new session or rewrite earlier prompts.")
+            }
+
+            if model.hasPendingQuestion {
+                VStack(alignment: .leading, spacing: 6) {
+                    Text(model.pendingQuestion)
+                        .font(.caption)
+                        .fixedSize(horizontal: false, vertical: true)
+                    ForEach(model.pendingOptions, id: \.self) { option in
+                        Button(option) {
+                            model.submitPendingAnswer(option)
+                        }
+                        .font(.caption)
+                    }
+                    HStack(spacing: 6) {
+                        TextField("Or type an answer", text: $model.pendingAnswerDraft)
+                            .textFieldStyle(.roundedBorder)
+                            .onSubmit {
+                                model.submitPendingAnswer(model.pendingAnswerDraft)
+                            }
+                        Button("Answer") {
+                            model.submitPendingAnswer(model.pendingAnswerDraft)
+                        }
+                        .disabled(model.pendingAnswerDraft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                    }
+                }
+                .padding(8)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .background(Color.orange.opacity(0.12))
+                .clipShape(RoundedRectangle(cornerRadius: 6))
+                .help("The model asked one question. Pick an option or type an answer. Stop cancels the Ask.")
             }
 
             VStack(alignment: .leading, spacing: 2) {
@@ -288,6 +349,39 @@ struct AIAssistantPanel: View {
                     Text("Prompt")
                         .font(.caption)
                         .foregroundStyle(.secondary)
+                    Text("Skill")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                    Picker("Skill", selection: $model.skillRaw) {
+                        Text("(none)").tag("")
+                        ForEach(AskForthSkill.allCases) { skill in
+                            Text(skill.title).tag(skill.rawValue)
+                        }
+                    }
+                    .labelsHidden()
+                    .font(.caption)
+                    .frame(maxWidth: 140)
+                    .onChange(of: model.skillRaw) { _, _ in
+                        model.persistSkill()
+                    }
+                    .help("Instruction set for this Ask. A prompt that starts with /explain, /word, /review, or /port uses that skill instead. Edit Documents/EditForth/Library/AskForth/<skill>.txt. Documents/EditForth/AskForth/INSTRUCTIONS.txt is included on every Ask.")
+                    askForthInfoHint(
+                        "Skill",
+                        """
+                        (none) adds no skill. The Ask uses the usual Forth assistant rules. Documents/EditForth/AskForth/INSTRUCTIONS.txt is still included.
+
+                        Explain names each word in the request, gives its stack effect ( before -- after ), and says what it does. A short example stays in a line comment.
+
+                        Word writes one loadable colon definition, with a stack comment, in a ```forth fence. Cells are 64-bit. A buffer uses CREATE / ALLOT.
+
+                        Review comments on the reference file: stack effects, undefined words, and control flow. The notes stay in the Ask Forth reply, with path:line when a line number is available.
+
+                        Port writes the request as EditForth / 64Forth (ANS-style, 64-bit cells). It prefers high-level Forth and CREATE / ALLOT. After boot the search order is FORTH FORTH. A word it cannot map is named, and a missing name is left unnamed.
+
+                        A prompt that starts with /explain, /word, /review, or /port uses that skill for this Ask. The menu is the default when the prompt has no slash. Edit the text in Documents/EditForth/Library/AskForth/<skill>.txt.
+                        """,
+                        boldTerms: ["(none)", "Explain", "Word", "Review", "Port"]
+                    )
                     Spacer(minLength: 0)
                     Button("Output folder") {
                         openAskForthOutputFolder()
@@ -390,13 +484,18 @@ struct AIAssistantPanel: View {
     }
 
     /// Circled-i button. Opens a dialog with the full help text.
-    private func askForthInfoHint(_ title: String, _ text: String) -> some View {
+    /// `boldTerms` are drawn in bold. NSAlert's own text cannot mix fonts.
+    private func askForthInfoHint(_ title: String, _ text: String, boldTerms: [String] = []) -> some View {
         Button {
             let alert = NSAlert()
             alert.messageText = title
-            alert.informativeText = text
             alert.alertStyle = .informational
             alert.addButton(withTitle: "OK")
+            if boldTerms.isEmpty {
+                alert.informativeText = text
+            } else {
+                alert.accessoryView = infoTextAccessory(text, boldTerms: boldTerms)
+            }
             if let window = NSApp.keyWindow ?? NSApp.mainWindow {
                 alert.beginSheetModal(for: window)
             } else {
@@ -409,6 +508,55 @@ struct AIAssistantPanel: View {
         .buttonStyle(.plain)
         .foregroundStyle(.secondary)
         .accessibilityLabel("Help")
+    }
+
+    /// Wrapping label used when an info dialog needs bold words.
+    /// Matches the size of NSAlert's informative text.
+    private func infoTextAccessory(_ text: String, boldTerms: [String]) -> NSView {
+        let size = NSFont.smallSystemFontSize
+        let font = NSFont.systemFont(ofSize: size)
+        let bold = NSFont.boldSystemFont(ofSize: size)
+        let attributed = NSMutableAttributedString(
+            string: text,
+            attributes: [
+                .font: font,
+                .foregroundColor: NSColor.labelColor
+            ]
+        )
+        let ns = text as NSString
+        for term in boldTerms where !term.isEmpty {
+            var search = NSRange(location: 0, length: ns.length)
+            while search.length > 0 {
+                let found = ns.range(of: term, options: [], range: search)
+                if found.location == NSNotFound { break }
+                if infoTermIsWhole(ns, found) {
+                    attributed.addAttribute(.font, value: bold, range: found)
+                }
+                let next = found.location + max(found.length, 1)
+                search = NSRange(location: next, length: ns.length - next)
+            }
+        }
+        let width: CGFloat = 400
+        let label = NSTextField(wrappingLabelWithString: text)
+        label.attributedStringValue = attributed
+        label.preferredMaxLayoutWidth = width
+        let fitted = attributed.boundingRect(
+            with: CGSize(width: width, height: 10_000),
+            options: [.usesLineFragmentOrigin, .usesFontLeading]
+        )
+        let height = max(label.intrinsicContentSize.height, ceil(fitted.height))
+        label.frame = NSRect(x: 0, y: 0, width: width, height: max(height, 1))
+        return label
+    }
+
+    /// True when `range` is not sitting inside a longer word.
+    private func infoTermIsWhole(_ text: NSString, _ range: NSRange) -> Bool {
+        func isWordChar(_ index: Int) -> Bool {
+            guard index >= 0, index < text.length else { return false }
+            guard let scalar = UnicodeScalar(text.character(at: index)) else { return false }
+            return CharacterSet.alphanumerics.contains(scalar)
+        }
+        return !isWordChar(range.location - 1) && !isWordChar(range.location + range.length)
     }
 
     private var askButtonTitle: String {

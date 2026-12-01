@@ -1,0 +1,4 @@
+Review the reference file. Do not rewrite it and do not emit a replacement program.
+Comment on stack effects, undefined words, and control flow.
+Cite path:line when a line number is available.
+Put the notes in the Ask Forth reply as line comments.

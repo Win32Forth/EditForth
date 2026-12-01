@@ -1,0 +1,5 @@
+Port the request to EditForth / 64Forth (ANS-style ITC, 64-bit cells).
+Prefer high-level Forth. Prefer CREATE / ALLOT unless the request asks for ALLOCATE.
+After boot the search order is FORTH FORTH.
+Name any word you could not map. Do not invent a word name to fill the gap.
+Return loadable Forth in a ```forth fence.

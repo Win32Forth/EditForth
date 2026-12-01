@@ -1,11 +1,63 @@
 # 64Forth development status
 
-**Current:** **2.8.1** (build **39**) — Forth early years.
-Disk image `Releases/EditForth-2.8.1-macOS.dmg`. The 2.8.0 image stays.
-The 2.7.6 image stays. The 2.7.5 image stays. The 2.7.4 image stays.
-The 2.7.3 image stays. The 2.7.1 image stays. The 2.7.0 image stays.
+**Current:** **2.8.2** (build **40**) — Ask Forth skills.
+Disk image `Releases/EditForth-2.8.2-macOS.dmg`. The 2.8.1 image stays.
+The 2.8.0 image stays. The 2.7.6 image stays. The 2.7.5 image stays.
+The 2.7.4 image stays. The 2.7.3 image stays. The 2.7.1 image stays.
+The 2.7.0 image stays.
 
-**Last updated:** 2026-11-27
+**Last updated:** 2026-11-30
+
+---
+
+## v2.8.2 — Ask Forth skills
+
+**Version strings:** marketing **2.8.2**, build **40**. Disk image
+`Releases/EditForth-2.8.2-macOS.dmg`. Signed with Developer ID and
+notarized by Apple. The 2.8.1 image stays
+(`Releases/EditForth-2.8.1-macOS.dmg`). The 2.8.0 image stays
+(`Releases/EditForth-2.8.0-macOS.dmg`). The 2.7.6 image stays
+(`Releases/EditForth-2.7.6-macOS.dmg`). The 2.7.5 image stays
+(`Releases/EditForth-2.7.5-macOS.dmg`). The 2.7.4 image stays
+(`Releases/EditForth-2.7.4-macOS.dmg`). The 2.7.3 image stays
+(`Releases/EditForth-2.7.3-macOS.dmg`). The 2.7.1 image stays
+(`Releases/EditForth-2.7.1-macOS.dmg`). The 2.7.0 image stays
+(`Releases/EditForth-2.7.0-macOS.dmg`). Console stamp
+`Nov 30, 2026 11:09 PM`.
+
+**Console header stamp:**
+
+```text
+=== 64Forth 2.8.2 === Nov 30, 2026 11:09 PM ===
+```
+
+### Highlights since 2.8.1
+
+- **Context.** A follow-up keeps the last three prompts in full and one
+  line for each older prompt. A prompt longer than about 4,000 characters
+  keeps its end. A long live section keeps its end. The status line says
+  `· context clipped` when session history, the instruction file, or the
+  caret excerpt was cut.
+- **Reference.** Ask sends the lines around the caret in the reference
+  file, labeled with line numbers. It does not write that file. With Tool
+  agent on, `search_reference` looks up other lines.
+- **One question.** With Tool agent on, the model may call `ask_user`
+  once. The panel shows the question, up to three choices, and a short
+  text field. The answer is stored as the next `\ Prompt N:` block. Stop
+  cancels the wait and restores the file from before that Ask.
+- **Skills.** The Prompt row has a Skill menu: (none), Explain, Word,
+  Review, or Port. The circled i beside the menu explains each one, with
+  the name in bold. A prompt that starts with `/explain`, `/word`,
+  `/review`, or `/port` uses that skill for the one Ask. Skill text is
+  `Library/AskForth/<skill>.txt`. Every Ask includes
+  `Documents/EditForth/AskForth/INSTRUCTIONS.txt`. The first Ask creates
+  that file when it is missing.
+- **Sessions.** Recent reopens an older `AskForth-N.fth`, newest first.
+  Previous draft makes the last commented-out section the live Forth
+  again and leaves the header as it is.
+- **Install.** The disk image contains EditForth.app and README.txt. Drag
+  the app into Applications. The first open asks you to confirm that the
+  app was downloaded from the internet.
 
 ---
 

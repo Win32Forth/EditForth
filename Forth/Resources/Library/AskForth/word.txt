@@ -1,0 +1,5 @@
+Write one loadable Forth definition for the request.
+Prefer a single colon definition with a stack comment.
+Cells are 64-bit. Prefer CREATE / ALLOT for a buffer.
+Put the definition in one ```forth fence. Keep prose short and outside the fence.
+Match System/Reference and Sample when they were provided.

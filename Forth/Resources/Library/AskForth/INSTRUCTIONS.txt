@@ -1,0 +1,7 @@
+EditForth / 64Forth rules for Ask Forth:
+- Cells are 64-bit.
+- Prefer CREATE / ALLOT for buffers.
+- Do not use ALLOCATE unless the request asks for it.
+- After boot the search order is FORTH FORTH.
+- Put loadable Forth in a ```forth fence.
+- Never write the reference file. The reply belongs in the Ask Forth session.
