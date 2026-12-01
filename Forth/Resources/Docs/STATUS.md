@@ -1,12 +1,50 @@
 # 64Forth development status
 
-**Current:** **2.8.2** (build **40**) — Ask Forth skills.
-Disk image `Releases/EditForth-2.8.2-macOS.dmg`. The 2.8.1 image stays.
-The 2.8.0 image stays. The 2.7.6 image stays. The 2.7.5 image stays.
-The 2.7.4 image stays. The 2.7.3 image stays. The 2.7.1 image stays.
-The 2.7.0 image stays.
+**Current:** **2.8.3** (build **41**) — Ask Forth help.
+Disk image `Releases/EditForth-2.8.3-macOS.dmg`. The 2.8.2 image stays.
+The 2.8.1 image stays. The 2.8.0 image stays. The 2.7.6 image stays.
+The 2.7.5 image stays. The 2.7.4 image stays. The 2.7.3 image stays.
+The 2.7.1 image stays. The 2.7.0 image stays.
 
-**Last updated:** 2026-11-30
+**Last updated:** 2026-12-01
+
+---
+
+## v2.8.3 — Ask Forth help
+
+**Version strings:** marketing **2.8.3**, build **41**. Disk image
+`Releases/EditForth-2.8.3-macOS.dmg`. Signed with Developer ID and
+notarized by Apple. The 2.8.2 image stays
+(`Releases/EditForth-2.8.2-macOS.dmg`). The 2.8.1 image stays
+(`Releases/EditForth-2.8.1-macOS.dmg`). The 2.8.0 image stays
+(`Releases/EditForth-2.8.0-macOS.dmg`). The 2.7.6 image stays
+(`Releases/EditForth-2.7.6-macOS.dmg`). The 2.7.5 image stays
+(`Releases/EditForth-2.7.5-macOS.dmg`). The 2.7.4 image stays
+(`Releases/EditForth-2.7.4-macOS.dmg`). The 2.7.3 image stays
+(`Releases/EditForth-2.7.3-macOS.dmg`). The 2.7.1 image stays
+(`Releases/EditForth-2.7.1-macOS.dmg`). The 2.7.0 image stays
+(`Releases/EditForth-2.7.0-macOS.dmg`). Console stamp
+`Dec 1, 2026 7:55 AM`.
+
+**Console header stamp:**
+
+```text
+=== 64Forth 2.8.3 === Dec 1, 2026 7:55 AM ===
+```
+
+### Highlights since 2.8.2
+
+- **Skill row.** The Skill menu stays on the same line as the Skill
+  label when the panel is narrow. The circled i sits to the right of
+  that menu, with a space between them.
+- **Option notes.** Include Library context, Fetch URLs in Prompt,
+  Include web search, and Tool agent each end with a circled i that
+  opens that option's note.
+- **Retrieve mode.** In Library…, a circled i to the right of Hybrid
+  explains Keyword, Semantic, and Hybrid, with those names in bold.
+- **Install.** The disk image contains EditForth.app and README.txt. Drag
+  the app into Applications. The first open asks you to confirm that the
+  app was downloaded from the internet.
 
 ---
 

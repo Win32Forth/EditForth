@@ -24,7 +24,12 @@ traces each colon definition from an empty data stack
 ([Stack check](#stack-check)). A `.md` or `.markdown` tab opens as a
 read-only formatted preview, the way Xcode shows Markdown, with
 **Preview | Source**. The live reply wraps near 80 columns. The button
-beside Prompt reads **Output folder**.
+beside Prompt reads **Output folder**. **2.8.3:** the Skill menu stays
+to the right of the word Skill when the panel is narrow. A space sits
+between that menu and its circled i. Include Library context, Fetch URLs
+in Prompt, Include web search, and Tool agent each end with a circled i.
+Library… explains Keyword, Semantic, and Hybrid from the circled i beside
+Hybrid.
 
 ## Requirements (providers)
 
@@ -158,7 +163,10 @@ To **fine-tune** a local model for 64Forth style (MLX → Ollama), see repo root
    definition or a fragment from an empty data stack. `ask_user` asks
    one question, with two or three choices, when the request is too
    broad. Slower; use **Show Agent Transcript** to see tool steps. When
-   Tool agent is on, automatic URL fetch / web search are skipped.  
+   Tool agent is on, automatic URL fetch / web search are skipped.
+   The circled i at the end of **Include Library context**, **Fetch URLs
+   in Prompt**, **Include web search**, and **Tool agent** opens that
+   option's note.  
 7. Click **Ask** (below the Prompt, on the right). The first Ask creates
    **`~/Documents/EditForth/AskForth/AskForth-N.fth`**. Later Asks keep that
    file until **New session**. The host writes an F-PC block-comment header
@@ -183,7 +191,9 @@ To **fine-tune** a local model for 64Forth style (MLX → Ollama), see repo root
     continues that file. **Previous draft** makes the last commented-out
     section the live Forth and comments out the section that was live.  
 7c. **Skill** is `(none)`, **Explain**, **Word**, **Review**, or **Port**.
-    The circled i beside the menu explains each one. `(none)` adds no
+    The menu stays to the right of the word Skill when the panel is narrow.
+    A space sits between that menu and the circled i. The circled i explains
+    each one. `(none)` adds no
     extra instruction set. **Explain** describes the Forth and its stack
     effects. **Word** writes one loadable definition. **Review** comments
     on the reference file. **Port** writes the request in EditForth /
@@ -233,7 +243,8 @@ Library search does **not** send the whole tree. It includes only the top
 excerpts from `.fth` / `.txt` / `.md` / `.swift` files. Default folder:
 **`Library/Sample`**.
 
-Use **Library…** to point at another folder and to choose **Retrieve mode**:
+Use **Library…** to point at another folder and to choose **Retrieve mode**.
+The circled i to the right of **Hybrid** explains the three modes:
 
 - **Hybrid** (default) — Blends local **nomic-embed-text** similarity with
   keyword scores

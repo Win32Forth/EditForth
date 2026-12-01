@@ -204,10 +204,10 @@ struct AIAssistantPanel: View {
                 .lineLimit(2)
                 .help("Active profile provider and endpoint / model summary.")
 
-            HStack(spacing: 8) {
+            HStack(spacing: 6) {
                 Toggle("Include Library context", isOn: $model.includeLibraryContext)
                     .font(.caption)
-                    .help("Leave on for everyday Ask. Pulls matching .fth/.txt/.md/.swift from Library… (default Sample) plus always System/Reference (Forth 2012). Point Library… at the EditForth project for app/UI questions. Best when you want answers that match local samples, docs, and source.")
+                    .fixedSize(horizontal: true, vertical: false)
                     .onChange(of: model.includeLibraryContext) { _, _ in
                         model.persistLibraryRAG()
                     }
@@ -225,29 +225,54 @@ struct AIAssistantPanel: View {
                         : "Library folder: \(libraryFolderPath)\nClick to change folder or snippet limits."
                 )
                 Spacer(minLength: 0)
+                askForthInfoHint(
+                    "Include Library context",
+                    "Leave on for everyday Ask. Pulls matching .fth/.txt/.md/.swift from Library… (default Sample) plus always System/Reference (Forth 2012). Point Library… at the EditForth project for app/UI questions. Best when you want answers that match local samples, docs, and source."
+                )
             }
 
-            Toggle("Fetch URLs in Prompt", isOn: $model.fetchURLsInPrompt)
-                .font(.caption)
-                .help("Leave on when the Prompt has http(s) links, or for word lookups (`DUP`, “what does OPEN-FILE”) so forth-standard.org can auto-boost. Turn off to stay offline aside from Ollama. Ignored while Tool agent is on.")
-                .onChange(of: model.fetchURLsInPrompt) { _, _ in
-                    model.persistURLFetch()
-                }
+            HStack(spacing: 6) {
+                Toggle("Fetch URLs in Prompt", isOn: $model.fetchURLsInPrompt)
+                    .font(.caption)
+                    .fixedSize(horizontal: true, vertical: false)
+                    .onChange(of: model.fetchURLsInPrompt) { _, _ in
+                        model.persistURLFetch()
+                    }
+                Spacer(minLength: 0)
+                askForthInfoHint(
+                    "Fetch URLs in Prompt",
+                    "Leave on when the Prompt has http(s) links, or for word lookups (`DUP`, “what does OPEN-FILE”) so forth-standard.org can auto-boost. Turn off to stay offline aside from Ollama. Ignored while Tool agent is on."
+                )
+            }
 
-            Toggle("Include web search", isOn: $model.includeWebSearch)
-                .font(.caption)
-                .help("Turn on only when Library isn’t enough (obscure topics, “how do others do X”). Searches DuckDuckGo Lite and adds top hits — default off, uses the network. Disabled while Tool agent is on (the model can call web_search itself).")
-                .onChange(of: model.includeWebSearch) { _, _ in
-                    model.persistWebSearch()
-                }
-                .disabled(model.useToolAgent)
+            HStack(spacing: 6) {
+                Toggle("Include web search", isOn: $model.includeWebSearch)
+                    .font(.caption)
+                    .fixedSize(horizontal: true, vertical: false)
+                    .onChange(of: model.includeWebSearch) { _, _ in
+                        model.persistWebSearch()
+                    }
+                    .disabled(model.useToolAgent)
+                Spacer(minLength: 0)
+                askForthInfoHint(
+                    "Include web search",
+                    "Turn on only when Library isn’t enough (obscure topics, “how do others do X”). Searches DuckDuckGo Lite and adds top hits — default off, uses the network. Disabled while Tool agent is on (the model can call web_search itself)."
+                )
+            }
 
-            Toggle("Tool agent", isOn: $model.useToolAgent)
-                .font(.caption)
-                .help("Turn on when you want the model to decide to search, fetch a URL, dig in Library, search the reference file, or ask one question before answering. Slower; needs a tools-capable model (e.g. gemma4:e4b). Use Show Agent Transcript to see tool steps. Default off — skip for ordinary Ask.")
-                .onChange(of: model.useToolAgent) { _, _ in
-                    model.persistToolAgent()
-                }
+            HStack(spacing: 6) {
+                Toggle("Tool agent", isOn: $model.useToolAgent)
+                    .font(.caption)
+                    .fixedSize(horizontal: true, vertical: false)
+                    .onChange(of: model.useToolAgent) { _, _ in
+                        model.persistToolAgent()
+                    }
+                Spacer(minLength: 0)
+                askForthInfoHint(
+                    "Tool agent",
+                    "Turn on when you want the model to decide to search, fetch a URL, dig in Library, search the reference file, or ask one question before answering. Slower; needs a tools-capable model (e.g. gemma4:e4b). Use Show Agent Transcript to see tool steps. Default off — skip for ordinary Ask."
+                )
+            }
 
             VStack(alignment: .leading, spacing: 4) {
             HStack(spacing: 6) {
@@ -349,22 +374,34 @@ struct AIAssistantPanel: View {
                     Text("Prompt")
                         .font(.caption)
                         .foregroundStyle(.secondary)
-                    Text("Skill")
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
-                    Picker("Skill", selection: $model.skillRaw) {
-                        Text("(none)").tag("")
-                        ForEach(AskForthSkill.allCases) { skill in
-                            Text(skill.title).tag(skill.rawValue)
+                        .lineLimit(1)
+                        .fixedSize(horizontal: true, vertical: false)
+                    // Label and menu stay one row. A narrow inspector must not
+                    // drop the menu under the word Skill.
+                    HStack(spacing: 4) {
+                        Text("Skill")
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                            .lineLimit(1)
+                            .fixedSize(horizontal: true, vertical: false)
+                        Menu {
+                            Button("(none)") { model.skillRaw = "" }
+                            ForEach(AskForthSkill.allCases) { skill in
+                                Button(skill.title) { model.skillRaw = skill.rawValue }
+                            }
+                        } label: {
+                            Text(AskForthSkill(rawValue: model.skillRaw)?.title ?? "(none)")
+                                .font(.caption)
                         }
+                        .menuStyle(.button)
+                        .fixedSize(horizontal: true, vertical: false)
+                        .onChange(of: model.skillRaw) { _, _ in
+                            model.persistSkill()
+                        }
+                        .help("Instruction set for this Ask. A prompt that starts with /explain, /word, /review, or /port uses that skill instead. Edit Documents/EditForth/Library/AskForth/<skill>.txt. Documents/EditForth/AskForth/INSTRUCTIONS.txt is included on every Ask.")
                     }
-                    .labelsHidden()
-                    .font(.caption)
-                    .frame(maxWidth: 140)
-                    .onChange(of: model.skillRaw) { _, _ in
-                        model.persistSkill()
-                    }
-                    .help("Instruction set for this Ask. A prompt that starts with /explain, /word, /review, or /port uses that skill instead. Edit Documents/EditForth/Library/AskForth/<skill>.txt. Documents/EditForth/AskForth/INSTRUCTIONS.txt is included on every Ask.")
+                    .fixedSize(horizontal: true, vertical: false)
+                    .layoutPriority(1)
                     askForthInfoHint(
                         "Skill",
                         """
@@ -382,6 +419,8 @@ struct AIAssistantPanel: View {
                         """,
                         boldTerms: ["(none)", "Explain", "Word", "Review", "Port"]
                     )
+                    .fixedSize()
+                    .layoutPriority(1)
                     Spacer(minLength: 0)
                     Button("Output folder") {
                         openAskForthOutputFolder()
@@ -481,82 +520,6 @@ struct AIAssistantPanel: View {
                 model.persistReferenceFile()
             }
         )
-    }
-
-    /// Circled-i button. Opens a dialog with the full help text.
-    /// `boldTerms` are drawn in bold. NSAlert's own text cannot mix fonts.
-    private func askForthInfoHint(_ title: String, _ text: String, boldTerms: [String] = []) -> some View {
-        Button {
-            let alert = NSAlert()
-            alert.messageText = title
-            alert.alertStyle = .informational
-            alert.addButton(withTitle: "OK")
-            if boldTerms.isEmpty {
-                alert.informativeText = text
-            } else {
-                alert.accessoryView = infoTextAccessory(text, boldTerms: boldTerms)
-            }
-            if let window = NSApp.keyWindow ?? NSApp.mainWindow {
-                alert.beginSheetModal(for: window)
-            } else {
-                alert.runModal()
-            }
-        } label: {
-            Image(systemName: "info.circle")
-                .imageScale(.medium)
-        }
-        .buttonStyle(.plain)
-        .foregroundStyle(.secondary)
-        .accessibilityLabel("Help")
-    }
-
-    /// Wrapping label used when an info dialog needs bold words.
-    /// Matches the size of NSAlert's informative text.
-    private func infoTextAccessory(_ text: String, boldTerms: [String]) -> NSView {
-        let size = NSFont.smallSystemFontSize
-        let font = NSFont.systemFont(ofSize: size)
-        let bold = NSFont.boldSystemFont(ofSize: size)
-        let attributed = NSMutableAttributedString(
-            string: text,
-            attributes: [
-                .font: font,
-                .foregroundColor: NSColor.labelColor
-            ]
-        )
-        let ns = text as NSString
-        for term in boldTerms where !term.isEmpty {
-            var search = NSRange(location: 0, length: ns.length)
-            while search.length > 0 {
-                let found = ns.range(of: term, options: [], range: search)
-                if found.location == NSNotFound { break }
-                if infoTermIsWhole(ns, found) {
-                    attributed.addAttribute(.font, value: bold, range: found)
-                }
-                let next = found.location + max(found.length, 1)
-                search = NSRange(location: next, length: ns.length - next)
-            }
-        }
-        let width: CGFloat = 400
-        let label = NSTextField(wrappingLabelWithString: text)
-        label.attributedStringValue = attributed
-        label.preferredMaxLayoutWidth = width
-        let fitted = attributed.boundingRect(
-            with: CGSize(width: width, height: 10_000),
-            options: [.usesLineFragmentOrigin, .usesFontLeading]
-        )
-        let height = max(label.intrinsicContentSize.height, ceil(fitted.height))
-        label.frame = NSRect(x: 0, y: 0, width: width, height: max(height, 1))
-        return label
-    }
-
-    /// True when `range` is not sitting inside a longer word.
-    private func infoTermIsWhole(_ text: NSString, _ range: NSRange) -> Bool {
-        func isWordChar(_ index: Int) -> Bool {
-            guard index >= 0, index < text.length else { return false }
-            guard let scalar = UnicodeScalar(text.character(at: index)) else { return false }
-            return CharacterSet.alphanumerics.contains(scalar)
-        }
-        return !isWordChar(range.location - 1) && !isWordChar(range.location + range.length)
     }
 
     private var askButtonTitle: String {
@@ -956,6 +919,82 @@ private struct AskForthModelsSettingsSheet: View {
     }
 }
 
+/// Circled-i button. Opens a dialog with the full help text.
+/// `boldTerms` are drawn in bold. NSAlert's own text cannot mix fonts.
+private func askForthInfoHint(_ title: String, _ text: String, boldTerms: [String] = []) -> some View {
+    Button {
+        let alert = NSAlert()
+        alert.messageText = title
+        alert.alertStyle = .informational
+        alert.addButton(withTitle: "OK")
+        if boldTerms.isEmpty {
+            alert.informativeText = text
+        } else {
+            alert.accessoryView = infoTextAccessory(text, boldTerms: boldTerms)
+        }
+        if let window = NSApp.keyWindow ?? NSApp.mainWindow {
+            alert.beginSheetModal(for: window)
+        } else {
+            alert.runModal()
+        }
+    } label: {
+        Image(systemName: "info.circle")
+            .imageScale(.medium)
+    }
+    .buttonStyle(.plain)
+    .foregroundStyle(.secondary)
+    .accessibilityLabel("Help")
+}
+
+/// Wrapping label used when an info dialog needs bold words.
+/// Matches the size of NSAlert's informative text.
+private func infoTextAccessory(_ text: String, boldTerms: [String]) -> NSView {
+    let size = NSFont.smallSystemFontSize
+    let font = NSFont.systemFont(ofSize: size)
+    let bold = NSFont.boldSystemFont(ofSize: size)
+    let attributed = NSMutableAttributedString(
+        string: text,
+        attributes: [
+            .font: font,
+            .foregroundColor: NSColor.labelColor
+        ]
+    )
+    let ns = text as NSString
+    for term in boldTerms where !term.isEmpty {
+        var search = NSRange(location: 0, length: ns.length)
+        while search.length > 0 {
+            let found = ns.range(of: term, options: [], range: search)
+            if found.location == NSNotFound { break }
+            if infoTermIsWhole(ns, found) {
+                attributed.addAttribute(.font, value: bold, range: found)
+            }
+            let next = found.location + max(found.length, 1)
+            search = NSRange(location: next, length: ns.length - next)
+        }
+    }
+    let width: CGFloat = 400
+    let label = NSTextField(wrappingLabelWithString: text)
+    label.attributedStringValue = attributed
+    label.preferredMaxLayoutWidth = width
+    let fitted = attributed.boundingRect(
+        with: CGSize(width: width, height: 10_000),
+        options: [.usesLineFragmentOrigin, .usesFontLeading]
+    )
+    let height = max(label.intrinsicContentSize.height, ceil(fitted.height))
+    label.frame = NSRect(x: 0, y: 0, width: width, height: max(height, 1))
+    return label
+}
+
+/// True when `range` is not sitting inside a longer word.
+private func infoTermIsWhole(_ text: NSString, _ range: NSRange) -> Bool {
+    func isWordChar(_ index: Int) -> Bool {
+        guard index >= 0, index < text.length else { return false }
+        guard let scalar = UnicodeScalar(text.character(at: index)) else { return false }
+        return CharacterSet.alphanumerics.contains(scalar)
+    }
+    return !isWordChar(range.location - 1) && !isWordChar(range.location + range.length)
+}
+
 // MARK: - Library RAG settings sheet
 
 private struct LibraryRAGSettingsSheet: View {
@@ -992,14 +1031,27 @@ private struct LibraryRAGSettingsSheet: View {
                 Text("Retrieve mode")
                     .font(.caption)
                     .foregroundStyle(.secondary)
-                Picker("Retrieve mode", selection: $settings.retrieveMode) {
-                    ForEach(ForthLibraryRetrieveMode.allCases, id: \.self) { mode in
-                        Text(mode.displayName).tag(mode)
+                HStack(spacing: 8) {
+                    Picker("Retrieve mode", selection: $settings.retrieveMode) {
+                        ForEach(ForthLibraryRetrieveMode.allCases, id: \.self) { mode in
+                            Text(mode.displayName).tag(mode)
+                        }
                     }
+                    .pickerStyle(.segmented)
+                    .labelsHidden()
+                    askForthInfoHint(
+                        "Retrieve mode",
+                        """
+                        Keyword scores the prompt's words against the Library files. It does not use an embed index.
+
+                        Semantic ranks passages by meaning with nomic-embed-text through local Ollama. Prepare… or Rebuild Index… builds that index. If the index is missing, or the embed fails, Ask uses keyword search instead.
+
+                        Hybrid is the usual choice. It blends the Semantic score with the Keyword score, and a passage that matches both ranks higher. It uses the same embed index. If that index is missing, or the embed fails, Ask uses keyword search until the index is ready.
+                        """,
+                        boldTerms: ["Keyword", "Semantic", "Hybrid"]
+                    )
+                    .fixedSize()
                 }
-                .pickerStyle(.segmented)
-                .labelsHidden()
-                .help("Hybrid = nomic-embed-text + keyword (recommended). Semantic = embed only. Keyword = original token search. Needs Ollama nomic-embed-text and Rebuild Index… for Hybrid/Semantic.")
             }
 
             HStack(alignment: .top, spacing: 16) {
