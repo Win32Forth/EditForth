@@ -1,12 +1,59 @@
 # 64Forth development status
 
-**Current:** **2.8.3** (build **41**) — Ask Forth help.
-Disk image `Releases/EditForth-2.8.3-macOS.dmg`. The 2.8.2 image stays.
-The 2.8.1 image stays. The 2.8.0 image stays. The 2.7.6 image stays.
-The 2.7.5 image stays. The 2.7.4 image stays. The 2.7.3 image stays.
-The 2.7.1 image stays. The 2.7.0 image stays.
+**Current:** **2.8.4** (build **42**) — Stack Picture.
+Disk image `Releases/EditForth-2.8.4-macOS.dmg`. The 2.8.3 image stays.
+The 2.8.2 image stays. The 2.8.1 image stays. The 2.8.0 image stays.
+The 2.7.6 image stays. The 2.7.5 image stays. The 2.7.4 image stays.
+The 2.7.3 image stays. The 2.7.1 image stays. The 2.7.0 image stays.
 
 **Last updated:** 2026-12-01
+
+---
+
+## v2.8.4 — Stack Picture
+
+**Version strings:** marketing **2.8.4**, build **42**. Disk image
+`Releases/EditForth-2.8.4-macOS.dmg`. Signed with Developer ID and
+notarized by Apple. The 2.8.3 image stays
+(`Releases/EditForth-2.8.3-macOS.dmg`). The 2.8.2 image stays
+(`Releases/EditForth-2.8.2-macOS.dmg`). The 2.8.1 image stays
+(`Releases/EditForth-2.8.1-macOS.dmg`). The 2.8.0 image stays
+(`Releases/EditForth-2.8.0-macOS.dmg`). The 2.7.6 image stays
+(`Releases/EditForth-2.7.6-macOS.dmg`). The 2.7.5 image stays
+(`Releases/EditForth-2.7.5-macOS.dmg`). The 2.7.4 image stays
+(`Releases/EditForth-2.7.4-macOS.dmg`). The 2.7.3 image stays
+(`Releases/EditForth-2.7.3-macOS.dmg`). The 2.7.1 image stays
+(`Releases/EditForth-2.7.1-macOS.dmg`). The 2.7.0 image stays
+(`Releases/EditForth-2.7.0-macOS.dmg`). Console stamp
+`Dec 1, 2026 10:02 PM`.
+
+**Console header stamp:**
+
+```text
+=== 64Forth 2.8.4 === Dec 1, 2026 10:02 PM ===
+```
+
+### Highlights since 2.8.3
+
+- **Stack Picture.** Ask Forth has a Chat | Stack Picture switch under
+  the title. Chat is the prompt and the agent. Stack Picture follows
+  the caret in the open `.fth`, `.fs`, or `.f` file, or an untitled
+  buffer, including the split pane that last moved the caret.
+- **Stack.** The left side is the data stack after the word just before
+  the caret. Names read bottom to top, and the top of stack is the
+  rightmost name. The trace starts at the beginning of that colon
+  definition, from an empty stack.
+- **Words.** The right side lists catalog words whose inputs match that
+  stack. A word that consumes more of the stack is listed first. A
+  caret in the middle of a word keeps only the names that start with
+  the letters already typed. The list does not insert text.
+- **Not offered.** An unknown word, `EXECUTE`, `CATCH`, or a path that
+  does not continue offers no words. Control-flow words, `?DUP`,
+  `PICK`, `ROLL`, the return stack, floats, and defining words such as
+  `VARIABLE` are not in the catalog.
+- **Install.** The disk image contains EditForth.app and README.txt. Drag
+  the app into Applications. The first open asks you to confirm that the
+  app was downloaded from the internet.
 
 ---
 

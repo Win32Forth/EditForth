@@ -86,6 +86,7 @@ final class EditorTab: Identifiable, ObservableObject {
         isDirty = true
         let end = (text as NSString).length
         selection = NSRange(location: end, length: 0)
+        EditorCaretNotice.post(tab: id)
     }
 }
 

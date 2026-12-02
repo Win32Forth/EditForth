@@ -17,6 +17,8 @@ struct AIAssistantPanel: View {
     @AppStorage("showAIAssistant") private var showAIAssistant = false
     /// Trailing inspector (true) vs floating Ask Forth window (false).
     @AppStorage("askForthDocked") private var askForthDocked = true
+    /// `chat` or `stack`. Chat is the prompt. Stack Picture follows the caret.
+    @AppStorage("askForthPane") private var paneRaw = "chat"
 
     /// Prompt TextEditor height only — agent pane fills whatever is left below the splitter.
     @AppStorage("aiPromptEditorHeight") private var storedPromptHeight = 40.0
@@ -36,27 +38,45 @@ struct AIAssistantPanel: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            chatSection
-                .frame(maxWidth: .infinity, alignment: .topLeading)
-
-            AIAssistantVSplitter(
-                onDrag: { translationY in
-                    // Drag down grows the prompt; drag up shrinks it (agent takes the rest).
-                    let base = promptDragStart ?? promptHeight
-                    if promptDragStart == nil { promptDragStart = promptHeight }
-                    promptHeight = min(
-                        max(base + translationY, Self.promptMinHeight),
-                        Self.promptMaxHeight
-                    )
-                },
-                onEnd: {
-                    promptDragStart = nil
-                    storedPromptHeight = Double(promptHeight)
+            VStack(alignment: .leading, spacing: 8) {
+                inspectorHeader
+                Picker("Ask Forth pane", selection: $paneRaw) {
+                    Text("Chat").tag("chat")
+                    Text("Stack Picture").tag("stack")
                 }
-            )
+                .pickerStyle(.segmented)
+                .labelsHidden()
+                .help("Chat is the prompt and the agent. Stack Picture follows the caret in the open Forth file.")
+            }
 
-            agentSection
-                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+            if paneRaw == "stack" {
+                ForthStackPicturePane()
+                    .padding(.top, 8)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+            } else {
+                chatSection
+                    .padding(.top, 8)
+                    .frame(maxWidth: .infinity, alignment: .topLeading)
+
+                AIAssistantVSplitter(
+                    onDrag: { translationY in
+                        // Drag down grows the prompt; drag up shrinks it (agent takes the rest).
+                        let base = promptDragStart ?? promptHeight
+                        if promptDragStart == nil { promptDragStart = promptHeight }
+                        promptHeight = min(
+                            max(base + translationY, Self.promptMinHeight),
+                            Self.promptMaxHeight
+                        )
+                    },
+                    onEnd: {
+                        promptDragStart = nil
+                        storedPromptHeight = Double(promptHeight)
+                    }
+                )
+
+                agentSection
+                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+            }
         }
         .padding(.horizontal, 10)
         .padding(.top, 10)
@@ -118,30 +138,31 @@ struct AIAssistantPanel: View {
         NSWorkspace.shared.open(dir)
     }
 
-    // MARK: - Chat (prompt only — reply lives in AskForth-N.fth)
+    // MARK: - Header
 
-    private var chatSection: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            HStack(spacing: 6) {
-                Text("Ask Forth")
-                    .font(.headline)
-                askForthInfoHint(
-                    "Ask Forth",
-                    """
-                    Type a prompt and click Ask. The reply is written to Documents/EditForth/AskForth/AskForth-N.fth and opened in the editor. Later Asks keep that same file: earlier drafts stay as line comments, and only the newest section is live Forth. New session keeps the old file and starts a new one on the next Ask. Recent reopens an older AskForth file. Previous draft makes the last commented-out section the live Forth again. Renaming, moving, or Save As of that file also starts a new session; the next Ask creates a new file in the AskForth folder.
+    private var inspectorHeader: some View {
+        HStack(spacing: 6) {
+            Text("Ask Forth")
+                .font(.headline)
+            askForthInfoHint(
+                "Ask Forth",
+                """
+                Chat and Stack Picture share this panel. Chat types a prompt and writes the reply. Stack Picture shows the data stack at the caret and the catalog words that can come next. The list does not insert text.
 
-                    Reference is an optional read-only file already open in the editor. Ask Forth sends the lines around that file's caret, and never writes the file. Changing it does not start a new session.
+                Type a prompt and click Ask. The reply is written to Documents/EditForth/AskForth/AskForth-N.fth and opened in the editor. Later Asks keep that same file: earlier drafts stay as line comments, and only the newest section is live Forth. New session keeps the old file and starts a new one on the next Ask. Recent reopens an older AskForth file. Previous draft makes the last commented-out section the live Forth again. Renaming, moving, or Save As of that file also starts a new session; the next Ask creates a new file in the AskForth folder.
 
-                    Skill adds a short instruction set (/explain, /word, /review, /port). A prompt that starts with one of those slashes uses it for that Ask. Edit the text under Documents/EditForth/Library/AskForth/. Rules in Documents/EditForth/AskForth/INSTRUCTIONS.txt are included on every Ask.
+                Reference is an optional read-only file already open in the editor. Ask Forth sends the lines around that file's caret, and never writes the file. Changing it does not start a new session.
 
-                    With Tool agent on, the model may ask one question before it writes. Pick an option or type an answer. It may also search the reference file.
+                Skill adds a short instruction set (/explain, /word, /review, /port). A prompt that starts with one of those slashes uses it for that Ask. Edit the text under Documents/EditForth/Library/AskForth/. Rules in Documents/EditForth/AskForth/INSTRUCTIONS.txt are included on every Ask.
 
-                    Agent Enhance Reply runs the latest live section in a headless 64Forth --agent, then replaces that live section. Use INCLUDE in the status strip when you want the session file in the live console. Library defaults to Library/Sample.
+                With Tool agent on, the model may ask one question before it writes. Pick an option or type an answer. It may also search the reference file.
 
-                    Local Ask needs Ollama (https://ollama.com) running and a chat model (default: ollama pull gemma4:e4b). Library Hybrid/Semantic also needs nomic-embed-text — EditForth downloads that automatically when Ollama is available and builds the Library index in the background.
+                Agent Enhance Reply runs the latest live section in a headless 64Forth --agent, then replaces that live section. Use INCLUDE in the status strip when you want the session file in the live console. Library defaults to Library/Sample.
 
-                    Pick a saved model profile below (Ollama, SpaceXAI, local mlx, …). Use Models… to add or edit names, base URLs, and per-profile API keys.
-                    """
+                Local Ask needs Ollama (https://ollama.com) running and a chat model (default: ollama pull gemma4:e4b). Library Hybrid/Semantic also needs nomic-embed-text — EditForth downloads that automatically when Ollama is available and builds the Library index in the background.
+
+                Pick a saved model profile below (Ollama, SpaceXAI, local mlx, …). Use Models… to add or edit names, base URLs, and per-profile API keys.
+                """
                 )
                 Spacer()
                 Text(model.providerLabel)
@@ -163,8 +184,13 @@ struct AIAssistantPanel: View {
                 .buttonStyle(.borderless)
                 .help("Hide Ask Forth (⌥⌘A)")
                 .accessibilityLabel("Hide Ask Forth")
-            }
+        }
+    }
 
+    // MARK: - Chat (prompt only — reply lives in AskForth-N.fth)
+
+    private var chatSection: some View {
+        VStack(alignment: .leading, spacing: 8) {
             if !model.setupBanner.isEmpty {
                 Text(model.setupBanner)
                     .font(.caption)
@@ -921,7 +947,7 @@ private struct AskForthModelsSettingsSheet: View {
 
 /// Circled-i button. Opens a dialog with the full help text.
 /// `boldTerms` are drawn in bold. NSAlert's own text cannot mix fonts.
-private func askForthInfoHint(_ title: String, _ text: String, boldTerms: [String] = []) -> some View {
+func askForthInfoHint(_ title: String, _ text: String, boldTerms: [String] = []) -> some View {
     Button {
         let alert = NSAlert()
         alert.messageText = title
@@ -1248,7 +1274,7 @@ private struct LibraryRAGSettingsSheet: View {
 
 // MARK: - Box chrome
 
-private extension View {
+extension View {
     /// Visible border so Prompt / Agent boxes read as fields.
     func askForthBoxChrome() -> some View {
         self

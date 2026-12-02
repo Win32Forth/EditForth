@@ -29,7 +29,11 @@ to the right of the word Skill when the panel is narrow. A space sits
 between that menu and its circled i. Include Library context, Fetch URLs
 in Prompt, Include web search, and Tool agent each end with a circled i.
 Library… explains Keyword, Semantic, and Hybrid from the circled i beside
-Hybrid.
+Hybrid. **2.8.4:** Chat and Stack Picture share the panel. Stack Picture
+follows the caret in the open `.fth`, `.fs`, or `.f` file, or an untitled
+buffer. The left side is the data stack after the word just before the
+caret. The right side lists catalog words that fit that stack. The list
+does not insert text.
 
 ## Requirements (providers)
 
@@ -379,6 +383,29 @@ not replace that run.
 With **Tool agent** on, the model may call `stack_effect` on a definition
 it is about to write, or on a fragment such as `DUP +`. A fragment is one
 word, traced from an empty stack.
+
+## Stack Picture
+
+**Chat** and **Stack Picture** share the Ask Forth panel. The switch is
+under the title. Chat is the prompt, the model, and the agent.
+
+Stack Picture follows the caret in the selected Forth buffer, or in the
+split pane when that pane has the caret. `.fth`, `.fs`, `.f`, and an
+untitled buffer are Forth. Other files are not.
+
+The left side is the data stack after the word just before the caret.
+Names read bottom to top, and the top of stack is the rightmost name.
+The trace starts at the beginning of that colon definition, from an empty
+stack. A caret in the middle of a word stops before that word.
+
+The right side lists catalog words whose inputs match that stack. A word
+that consumes more of the stack is listed first. The letters already typed
+keep only the names that start with them. The list does not insert text.
+
+An unknown word, `EXECUTE`, `CATCH`, or a path that does not continue
+clears the list. Control-flow words, `?DUP`, `PICK`, `ROLL`, the
+return stack, floats, and defining words such as `VARIABLE` are not in
+the catalog, so they are not offered.
 
 ## Fetch URLs in Prompt
 

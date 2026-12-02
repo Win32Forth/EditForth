@@ -119,7 +119,63 @@ enum ForthStackEffect {
         if !swap.contains("( x1 x2 -- x2 x1 )") {
             fails.append("tool SWAP:\n\(swap)")
         }
+        func picture(_ marked: String) -> ForthStackPicture {
+            let ns = marked as NSString
+            let range = ns.range(of: "@@")
+            let source = ns.replacingCharacters(in: range, with: "")
+            return ForthStackEffect.picture(in: source, caretUTF16: range.location)
+        }
+        let start = picture(": T @@ DUP ;")
+        if start.definition != "T" || !start.word.isEmpty || !start.offersWords || !start.slots.isEmpty {
+            fails.append("picture start \(start)")
+        }
+        let quote = picture(": T S\" hi\" @@ ;")
+        if quote.word != "S\"" || quote.slots.map(\.kind) != ["c-addr", "u"] || !quote.offersWords {
+            fails.append("picture S\" \(quote)")
+        } else if !ForthStackCatalog.word(named: "TYPE")!.fits(quote.slots)
+                    || ForthStackCatalog.word(named: "=")!.fits(quote.slots) {
+            fails.append("picture S\" menu \(quote.slots)")
+        }
+        let typing = picture(": T S\" hi\" TY@@PE ;")
+        if typing.partial != "TY" || typing.slots.map(\.kind) != ["c-addr", "u"] {
+            fails.append("picture typing \(typing)")
+        } else {
+            let menu = ForthStackCatalog.fitting(typing.slots, prefix: typing.partial)
+            if !menu.contains(where: { $0.name == "TYPE" }) || menu.contains(where: { $0.name == "DUP" }) {
+                fails.append("picture TY menu \(menu.map(\.name))")
+            }
+        }
+        let unknown = picture(": T ZORCH @@ ;")
+        if unknown.offersWords || !unknown.note.contains("ZORCH") {
+            fails.append("picture ZORCH \(unknown)")
+        }
+        let outside = picture("@@ : T DUP ;")
+        if outside.showsColumns {
+            fails.append("picture outside \(outside)")
+        }
+        let sum = picture(": T 10 20 @@ ;")
+        if !ForthStackCatalog.word(named: "+")!.fits(sum.slots) {
+            fails.append("picture literals \(sum)")
+        }
+        let called = picture(": DOUBLE DUP + ;\n: QUAD DOUBLE @@ ;")
+        if called.definition != "QUAD" || called.word != "DOUBLE" || called.slots.count != 1 {
+            fails.append("picture call \(called)")
+        }
+        let open = picture(": T S\" hi\" @@")
+        if open.word != "S\"" || !open.offersWords {
+            fails.append("picture open \(open)")
+        }
+        let wide = picture(": T S>D @@ ;")
+        if wide.slots.count != 1 || wide.slots.first?.kind != "d" || wide.slots.first?.cells != 2 {
+            fails.append("picture S>D \(wide)")
+        }
         return fails
+    }
+
+    /// Stack at a UTF-16 caret. The word just before the caret is included.
+    /// A caret in the middle of a word stops before that word and records the letters so far.
+    static func picture(in source: String, caretUTF16: Int) -> ForthStackPicture {
+        Analyzer(source).picture(at: max(0, caretUTF16))
     }
 
     // MARK: - Report text
@@ -247,7 +303,8 @@ enum ForthStackEffect {
     ]
 
     /// `NAME ( before -- after )` one word per line. `d` / `ud` are two cells.
-    private static let patternLines = """
+    /// `ForthStackCatalog` reads these same lines.
+    static let patternLines = """
     DUP ( x -- x x )
     DROP ( x -- )
     SWAP ( x1 x2 -- x2 x1 )
@@ -409,6 +466,12 @@ enum ForthStackEffect {
         var text: String
         var line: Int
         var kind: Kind
+        /// UTF-16 offset of the first character. Matches an NSTextView caret.
+        var startUTF16: Int
+        /// UTF-16 offset just after the word, before a string or paren payload.
+        var wordEndUTF16: Int
+        /// UTF-16 offset just after the word and its payload.
+        var endUTF16: Int
     }
 
     fileprivate struct UserWord {
@@ -470,6 +533,7 @@ enum ForthStackEffect {
     }
 
     fileprivate final class Analyzer {
+        let source: String
         let tokens: [Token]
         var index = 0
         var base = 10
@@ -478,7 +542,178 @@ enum ForthStackEffect {
         var results: [DefResult] = []
 
         init(_ source: String) {
+            self.source = source
             tokens = ForthStackEffect.tokenize(source)
+        }
+
+        func picture(at caret: Int) -> ForthStackPicture {
+            while index < tokens.count {
+                let token = tokens[index]
+                if token.kind == .stackComment {
+                    if token.startUTF16 < caret && caret < token.endUTF16 {
+                        return .outside
+                    }
+                    index += 1
+                    continue
+                }
+                if token.startUTF16 > caret {
+                    return .outside
+                }
+                let word = token.text.uppercased()
+                if word == ":" {
+                    if let hit = takePictureColon(caret) { return hit }
+                    continue
+                }
+                if token.startUTF16 >= caret || caret < token.wordEndUTF16 {
+                    return .outside
+                }
+                stepTopLevel()
+            }
+            return .outside
+        }
+
+        /// Closed definitions that end at or before the caret are registered.
+        /// A definition that contains the caret is traced only up to that caret.
+        private func takePictureColon(_ caret: Int) -> ForthStackPicture? {
+            guard let span = lookColon(from: index) else {
+                index += 1
+                return nil
+            }
+            if span.closed && caret >= span.endUTF16 {
+                parseColon()
+                return nil
+            }
+            if caret < span.colon.startUTF16 {
+                return .outside
+            }
+            index = span.nextIndex
+            return trace(span, caret: caret)
+        }
+
+        private struct ColonSpan {
+            var name: String
+            var colon: Token
+            var nameToken: Token
+            var body: [Token]
+            var closed: Bool
+            var endUTF16: Int
+            var nextIndex: Int
+        }
+
+        private func lookColon(from colonIndex: Int) -> ColonSpan? {
+            var cursor = colonIndex + 1
+            guard cursor < tokens.count, tokens[cursor].kind == .word else { return nil }
+            let nameToken = tokens[cursor]
+            let raw = nameToken.text
+            let name = raw.uppercased() == "NONAME" ? ":NONAME" : raw
+            cursor += 1
+            var body: [Token] = []
+            var closed = false
+            var end = nameToken.endUTF16
+            while cursor < tokens.count {
+                let token = tokens[cursor]
+                if token.kind == .word && token.text == ";" {
+                    closed = true
+                    end = token.endUTF16
+                    cursor += 1
+                    break
+                }
+                body.append(token)
+                end = token.endUTF16
+                cursor += 1
+            }
+            return ColonSpan(
+                name: name,
+                colon: tokens[colonIndex],
+                nameToken: nameToken,
+                body: body,
+                closed: closed,
+                endUTF16: end,
+                nextIndex: cursor
+            )
+        }
+
+        private func trace(_ span: ColonSpan, caret: Int) -> ForthStackPicture {
+            if caret < span.nameToken.endUTF16 {
+                return ForthStackPicture(
+                    definition: span.name,
+                    word: "",
+                    partial: "",
+                    stackText: "",
+                    slots: [],
+                    offersWords: true,
+                    note: ""
+                )
+            }
+            var body: [Token] = []
+            var word = ""
+            var partial = ""
+            let ns = source as NSString
+            for token in span.body {
+                if token.startUTF16 > caret { break }
+                if token.kind == .stackComment {
+                    if caret < token.endUTF16 { break }
+                    body.append(token)
+                    continue
+                }
+                if caret < token.wordEndUTF16 {
+                    let length = caret - token.startUTF16
+                    if length > 0 {
+                        partial = ns.substring(with: NSRange(location: token.startUTF16, length: length))
+                    }
+                    break
+                }
+                body.append(token)
+                word = token.text
+                if caret <= token.endUTF16 { break }
+            }
+            let tracer = Tracer(body: body, base: base, users: users)
+            let live = tracer.livePicture()
+            let text = live.slots.map(\.text).joined(separator: " ")
+            return ForthStackPicture(
+                definition: span.name,
+                word: word,
+                partial: partial,
+                stackText: text,
+                slots: live.offersWords ? live.slots : [],
+                offersWords: live.offersWords,
+                note: live.note
+            )
+        }
+
+        /// One top-level word before the caret. Same cases as `definitions()`.
+        private func stepTopLevel() {
+            let token = tokens[index]
+            let word = token.text.uppercased()
+            if word == "CODE" {
+                skipCode()
+                return
+            }
+            if word == "HEX" {
+                base = 16
+                index += 1
+                return
+            }
+            if word == "DECIMAL" {
+                base = 10
+                index += 1
+                return
+            }
+            if word == "IMMEDIATE" {
+                if let name = lastDefined, var user = users[name.uppercased()] {
+                    user.immediate = true
+                    users[name.uppercased()] = user
+                }
+                index += 1
+                return
+            }
+            if let defining = definingEffect(word) {
+                guard let name = takeName() else { return }
+                users[name.uppercased()] = UserWord(pattern: defining, immediate: false)
+                lastDefined = name
+                return
+            }
+            index += 1
         }
 
         func definitions(limit: Int) -> [DefResult] {
@@ -1599,6 +1834,56 @@ enum ForthStackEffect {
 
         // MARK: Comments
 
+        fileprivate func livePicture() -> (slots: [ForthStackSlot], note: String, offersWords: Bool) {
+            while index < body.count {
+                step()
+            }
+            if gaveUp || broken {
+                let note = detailText()
+                return ([], note.isEmpty ? "not inferred" : note, false)
+            }
+            if qdupBefore != nil {
+                return ([], "?DUP was not followed by IF. The stack has two pictures.", false)
+            }
+            let slots = liveArguments()
+            var notes: [String] = []
+            if unreachable {
+                notes.append("This path does not continue.")
+            }
+            if sawFloat {
+                notes.append("The float stack is separate and was not checked.")
+            }
+            if !frames.isEmpty {
+                notes.append("Inside control flow. This is the stack on the current path.")
+            }
+            return (slots, notes.joined(separator: " "), !unreachable)
+        }
+
+        private func liveArguments() -> [ForthStackSlot] {
+            var names: [Int: String] = [:]
+            var used: Set<String> = []
+            var slots: [ForthStackSlot] = []
+            var cursor = 0
+            while cursor < data.count {
+                let cell = data[cursor]
+                let wide = cell.pair != nil && cursor + 1 < data.count && data[cursor + 1].pair == cell.pair
+                let name = display(cell, names: &names, used: &used)
+                if wide {
+                    names[data[cursor + 1].id] = name
+                    cursor += 2
+                } else {
+                    cursor += 1
+                }
+                let literal = cell.literal != nil || (wide && data[cursor - 1].literal != nil)
+                slots.append(ForthStackSlot.fromTrace(
+                    text: name,
+                    cells: wide ? 2 : 1,
+                    literal: literal
+                ))
+            }
+            return slots
+        }
+
         private func renderComment(inputs tosFirst: [Cell], outputs: [Cell]?) -> String {
             guard let outputs else { return "" }
             var names: [Int: String] = [:]
@@ -1815,9 +2100,12 @@ enum ForthStackEffect {
         var tokens: [Token] = []
         var index = source.startIndex
         var line = 1
+        var utf16 = 0
         func bump() {
             guard index < source.endIndex else { return }
-            if source[index] == "\n" { line += 1 }
+            let ch = source[index]
+            utf16 += ch.utf16.count
+            if ch == "\n" { line += 1 }
             index = source.index(after: index)
         }
         func readParenBody() -> String {
@@ -1865,12 +2153,14 @@ enum ForthStackEffect {
                 continue
             }
             let startLine = line
+            let startUTF16 = utf16
             let start = index
             while index < source.endIndex {
                 let c = source[index]
                 if c == " " || c == "\t" || c == "\n" || c == "\r" { break }
                 bump()
             }
+            let wordEndUTF16 = utf16
             let text = String(source[start..<index])
             if text == "\\" {
                 while index < source.endIndex && source[index] != "\n" { bump() }
@@ -1879,21 +2169,33 @@ enum ForthStackEffect {
             if text == "(" {
                 let body = readParenBody()
                 if body.contains("--") {
-                    tokens.append(Token(text: body, line: startLine, kind: .stackComment))
+                    tokens.append(Token(
+                        text: body, line: startLine, kind: .stackComment,
+                        startUTF16: startUTF16, wordEndUTF16: wordEndUTF16, endUTF16: utf16
+                    ))
                 }
                 continue
             }
             if text == ".(" {
                 _ = readParenBody()
-                tokens.append(Token(text: ".(", line: startLine, kind: .word))
+                tokens.append(Token(
+                    text: ".(", line: startLine, kind: .word,
+                    startUTF16: startUTF16, wordEndUTF16: wordEndUTF16, endUTF16: utf16
+                ))
                 continue
             }
             if text == ".\"" || text == "S\"" || text == "C\"" || text == "ABORT\"" || text == "S\\\"" {
                 skipQuoted(escaped: text == "S\\\"")
-                tokens.append(Token(text: text, line: startLine, kind: .word))
+                tokens.append(Token(
+                    text: text, line: startLine, kind: .word,
+                    startUTF16: startUTF16, wordEndUTF16: wordEndUTF16, endUTF16: utf16
+                ))
                 continue
             }
-            tokens.append(Token(text: text, line: startLine, kind: .word))
+            tokens.append(Token(
+                text: text, line: startLine, kind: .word,
+                startUTF16: startUTF16, wordEndUTF16: wordEndUTF16, endUTF16: utf16
+            ))
         }
         return tokens
     }

@@ -1083,6 +1083,7 @@ private struct TabEditorPane: View {
                             if tab.text != newValue {
                                 tab.text = newValue
                                 tab.isDirty = true
+                                EditorCaretNotice.post(tab: tab.id)
                             }
                         }
                     ),
@@ -1095,7 +1096,11 @@ private struct TabEditorPane: View {
                     isViewMode: $tab.isViewMode,
                     selection: Binding(
                         get: { tab.selection },
-                        set: { tab.selection = $0 }
+                        set: { newValue in
+                            guard tab.selection != newValue else { return }
+                            tab.selection = newValue
+                            EditorCaretNotice.post(tab: tab.id)
+                        }
                     ),
                     topVisibleLine: Binding(
                         get: { tab.topVisibleLine },
