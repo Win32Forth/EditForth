@@ -65,6 +65,10 @@ notarized by Apple. The 2.8.4 image stays
 - **Not in 2.8.4.** The published 2.8.4 disk image does not include this
   check. It starts with 2.8.5. After that copy is installed, a later
   GitHub release is what prompts.
+- **Checked.** `scripts/release.sh` archive, validate, emit-smoke, and dmg:
+  ANS-VALIDATE 395 passed, 0 failed; Hayes `ALL COUNTS ZERO — PASS`;
+  dbg-span PASS; VED64 emit produced `VED64.app`. The disk image was
+  archived again after this line.
 
 ---
 
