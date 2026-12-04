@@ -13,6 +13,7 @@ struct SixtyFourEditApp: App {
     @NSApplicationDelegateAdaptor(AppDelegate.self) private var appDelegate
     @StateObject private var workspace = WorkspaceModel()
     @StateObject private var forth = ForthConnectionManager()
+    @State private var updates = AppUpdateController()
     @AppStorage("showForthChrome") private var showForthChrome = true
     @AppStorage("showLineNumbers") private var showLineNumbers = true
     /// View → Ask Forth — local Ollama assistant inspector.
@@ -74,11 +75,31 @@ struct SixtyFourEditApp: App {
                 .onAppear {
                     appDelegate.attach(workspace: workspace, forth: forth)
                     // ContentView owns connect/launch from Show Forth Console visibility.
+                    updates.checkOnLaunch()
+                }
+                .sheet(
+                    isPresented: Binding(
+                        get: { updates.showsPanel },
+                        set: { presented in
+                            if presented {
+                                updates.showsPanel = true
+                            } else if !updates.quittingForInstall {
+                                updates.dismiss()
+                            }
+                        }
+                    ),
+                    onDismiss: { updates.quitAfterUpdateSheet() }
+                ) {
+                    AppUpdatePanel(updates: updates)
                 }
         }
         .handlesExternalEvents(matching: ["*"])
         .defaultSize(width: 960, height: 700)
         .commands {
+            CommandGroup(after: .appInfo) {
+                Button("Check for Updates…") { updates.checkFromMenu() }
+                    .accessibilityIdentifier("Check for Updates")
+            }
             CommandGroup(replacing: .newItem) {
                 Button("New File") {
                     workspace.newFile()

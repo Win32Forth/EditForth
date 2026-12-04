@@ -1,12 +1,70 @@
 # 64Forth development status
 
-**Current:** **2.8.4** (build **42**) — Stack Picture.
-Disk image `Releases/EditForth-2.8.4-macOS.dmg`. The 2.8.3 image stays.
-The 2.8.2 image stays. The 2.8.1 image stays. The 2.8.0 image stays.
-The 2.7.6 image stays. The 2.7.5 image stays. The 2.7.4 image stays.
-The 2.7.3 image stays. The 2.7.1 image stays. The 2.7.0 image stays.
+**Current:** **2.8.5** (build **43**) — GitHub updates.
+Disk image `Releases/EditForth-2.8.5-macOS.dmg`. The 2.8.4 image stays.
+The 2.8.3 image stays. The 2.8.2 image stays. The 2.8.1 image stays.
+The 2.8.0 image stays. The 2.7.6 image stays. The 2.7.5 image stays.
+The 2.7.4 image stays. The 2.7.3 image stays. The 2.7.1 image stays.
+The 2.7.0 image stays.
 
-**Last updated:** 2026-12-01
+**Last updated:** 2026-12-04
+
+---
+
+## v2.8.5 — GitHub updates
+
+**Version strings:** marketing **2.8.5**, build **43**. Disk image
+`Releases/EditForth-2.8.5-macOS.dmg`. Signed with Developer ID and
+notarized by Apple. The 2.8.4 image stays
+(`Releases/EditForth-2.8.4-macOS.dmg`). The 2.8.3 image stays
+(`Releases/EditForth-2.8.3-macOS.dmg`). The 2.8.2 image stays
+(`Releases/EditForth-2.8.2-macOS.dmg`). The 2.8.1 image stays
+(`Releases/EditForth-2.8.1-macOS.dmg`). The 2.8.0 image stays
+(`Releases/EditForth-2.8.0-macOS.dmg`). The 2.7.6 image stays
+(`Releases/EditForth-2.7.6-macOS.dmg`). The 2.7.5 image stays
+(`Releases/EditForth-2.7.5-macOS.dmg`). The 2.7.4 image stays
+(`Releases/EditForth-2.7.4-macOS.dmg`). The 2.7.3 image stays
+(`Releases/EditForth-2.7.3-macOS.dmg`). The 2.7.1 image stays
+(`Releases/EditForth-2.7.1-macOS.dmg`). The 2.7.0 image stays
+(`Releases/EditForth-2.7.0-macOS.dmg`). Console stamp
+`Dec 4, 2026 4:00 PM`.
+
+**Console header stamp:**
+
+```text
+=== 64Forth 2.8.5 === Dec 4, 2026 4:00 PM ===
+```
+
+### Highlights
+
+- **Check.** EditForth asks GitHub for the latest release when it opens,
+  and from Check for Updates on the EditForth menu. Drafts and
+  pre-releases are skipped. The launch check stays quiet when GitHub
+  cannot be reached, when there is no release, or when this copy is
+  already current. Check for Updates says why.
+- **Offer.** A newer marketing version offers Install and Later. 2.9.0
+  is newer than 2.8.10. 2.8 and 2.8.0 are the same release. Install does
+  not run until you click Install.
+- **Install.** Install downloads the one asset named
+  `EditForth-<version>-macOS.dmg`. The tag, the file name, the byte
+  count, and the GitHub sha256 all have to agree. The download stays on
+  `api.github.com`, `github.com`, and `githubusercontent.com`. The image
+  is mounted read-only. It has to contain one `EditForth.app` whose
+  bundle id is `com.Win32Forth.EditForth`, whose version is that
+  release, and whose signature is a notarized Developer ID application
+  from Thomas Zimmer.
+- **Place.** A Developer ID copy that is not on a disk image, not under
+  App Translocation, and not an Xcode build is replaced in place. Any
+  other copy stays where it is. The new app is put in
+  `/Applications/EditForth.app`, or in Applications in your home folder
+  when Applications cannot be written.
+- **Quit.** EditForth quits and the new copy opens. Unsaved files are
+  reviewed first. Cancel leaves this copy running and does not install.
+  The companion this editor launched is stopped before the bundle is
+  replaced.
+- **Not in 2.8.4.** The published 2.8.4 disk image does not include this
+  check. It starts with 2.8.5. After that copy is installed, a later
+  GitHub release is what prompts.
 
 ---
 

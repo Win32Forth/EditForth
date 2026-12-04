@@ -8,6 +8,7 @@
 import Foundation
 import Combine
 import AppKit
+import Darwin
 
 extension Notification.Name {
     /// Restart replaced `consoleTranscript`. Consoles copy it into the text view now.
@@ -540,6 +541,24 @@ final class ForthConnectionManager: NSObject, ObservableObject {
         }
         companionProcess = nil
         launchedForthURL = nil
+    }
+
+    /// Stop the companion and wait, so a GitHub update can replace this bundle.
+    func stopCompanionBeforeBundleReplacement() {
+        ForthConsoleWindowController.shared.closeQuietly()
+        companionStopRequested = true
+        let proc = companionProcess
+        companionProcess = nil
+        launchedForthURL = nil
+        guard let proc, proc.isRunning else { return }
+        proc.terminate()
+        let deadline = Date().addingTimeInterval(2)
+        while proc.isRunning, Date() < deadline {
+            RunLoop.current.run(mode: .default, before: Date().addingTimeInterval(0.05))
+        }
+        if proc.isRunning {
+            Darwin.kill(proc.processIdentifier, SIGKILL)
+        }
     }
 
     /// After launching Forth, retry `start()` until sock connects or attempts run out.

@@ -141,11 +141,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
         guard let workspace else {
+            guard finishUpdateQuit() else { return .terminateCancel }
             AskForthWindowController.shared.prepareForAppTermination()
             forth?.terminateLaunchedCompanion()
             return .terminateNow
         }
         guard workspace.tabs.contains(where: \.isDirty) else {
+            guard finishUpdateQuit() else { return .terminateCancel }
             AskForthWindowController.shared.prepareForAppTermination()
             forth?.terminateLaunchedCompanion()
             return .terminateNow
@@ -155,14 +157,29 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         workspace.reviewDirtyTabsForTermination { [weak self] allow in
             self?.isReviewingTermination = false
             if allow {
+                if self?.finishUpdateQuit() == false {
+                    self?.forth?.noteTerminateCancelled()
+                    NSApp.reply(toApplicationShouldTerminate: false)
+                    return
+                }
                 AskForthWindowController.shared.prepareForAppTermination()
                 self?.forth?.terminateLaunchedCompanion()
             } else {
+                AppUpdateInstallHandoff.abort()
                 self?.forth?.noteTerminateCancelled()
             }
             NSApp.reply(toApplicationShouldTerminate: allow)
         }
         return .terminateLater
+    }
+
+    /// A staged GitHub update starts its installer only after this quit is accepted.
+    /// The companion is stopped first so it is not still running from the old bundle.
+    private func finishUpdateQuit() -> Bool {
+        if AppUpdateInstallHandoff.isArmed {
+            forth?.stopCompanionBeforeBundleReplacement()
+        }
+        return AppUpdateInstallHandoff.commit()
     }
 
     func applicationWillTerminate(_ notification: Notification) {
