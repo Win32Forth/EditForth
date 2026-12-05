@@ -43,6 +43,10 @@ Console stamp `Dec 4, 2026 5:17 PM`.
   Applications that points at `/Applications`, beside `EditForth.app`
   and `README.txt`. Drag the app onto that link. The 2.8.5 image does
   not include the link.
+- **Checked.** `scripts/release.sh` archive, validate, emit-smoke, and dmg:
+  ANS-VALIDATE 395 passed, 0 failed; Hayes `ALL COUNTS ZERO — PASS`;
+  dbg-span PASS; VED64 emit produced `VED64.app`. The disk image was
+  archived again after this line.
 
 ---
 
