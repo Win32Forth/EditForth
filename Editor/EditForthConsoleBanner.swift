@@ -11,12 +11,12 @@ import Foundation
 
 enum EditForthConsoleBanner {
     /// Update when finishing a version (with MARKETING_VERSION / docs).
-    static let stamp = "Dec 4, 2026 4:00 PM"
+    static let stamp = "Dec 4, 2026 5:17 PM"
 
     /// Marketing version from the app bundle. Fallback matches the current bump.
     static var marketingVersion: String {
         Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String
-            ?? "2.8.5"
+            ?? "2.8.6"
     }
 
     /// e.g. `=== EditForth 2.0.2 === Oct 6, 2026 9:29 PM ===\n`

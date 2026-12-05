@@ -268,12 +268,16 @@ cmd_dmg() {
   rm -rf "$STAGE_DMG"
   mkdir -p "$STAGE_DMG"
   ditto --norsrc "$STAGE_APPS/EditForth.app" "$STAGE_DMG/EditForth.app"
+  # Absolute link. Finder shows it as Applications. The updater lists
+  # only .app items, so this name is not a second EditForth.app.
+  ln -s /Applications "$STAGE_DMG/Applications"
+  [[ -L "$STAGE_DMG/Applications" ]] || die "Applications link was not created"
   cat >"$STAGE_DMG/README.txt" <<EOF
 EditForth $ver
 ================
 
 1. Open this disk image.
-2. Drag EditForth.app into Applications.
+2. Drag EditForth.app onto the Applications link in this window.
 3. The first time you open EditForth, macOS asks you to confirm that
    you downloaded it from the internet. Click Open.
 

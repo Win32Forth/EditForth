@@ -1,13 +1,48 @@
 # 64Forth development status
 
-**Current:** **2.8.5** (build **43**) — GitHub updates.
-Disk image `Releases/EditForth-2.8.5-macOS.dmg`. The 2.8.4 image stays.
+**Current:** **2.8.6** (build **44**) — Applications link.
+Disk image `Releases/EditForth-2.8.6-macOS.dmg`. The 2.8.5 image stays.
+The 2.8.4 image stays.
 The 2.8.3 image stays. The 2.8.2 image stays. The 2.8.1 image stays.
 The 2.8.0 image stays. The 2.7.6 image stays. The 2.7.5 image stays.
 The 2.7.4 image stays. The 2.7.3 image stays. The 2.7.1 image stays.
 The 2.7.0 image stays.
 
 **Last updated:** 2026-12-04
+
+---
+
+## v2.8.6 — Applications link
+
+**Version strings:** marketing **2.8.6**, build **44**. Disk image
+`Releases/EditForth-2.8.6-macOS.dmg`. Signed with Developer ID and
+notarized by Apple. The 2.8.5 image stays
+(`Releases/EditForth-2.8.5-macOS.dmg`).
+The 2.8.4 image stays (`Releases/EditForth-2.8.4-macOS.dmg`).
+The 2.8.3 image stays (`Releases/EditForth-2.8.3-macOS.dmg`).
+The 2.8.2 image stays (`Releases/EditForth-2.8.2-macOS.dmg`).
+The 2.8.1 image stays (`Releases/EditForth-2.8.1-macOS.dmg`).
+The 2.8.0 image stays (`Releases/EditForth-2.8.0-macOS.dmg`).
+The 2.7.6 image stays (`Releases/EditForth-2.7.6-macOS.dmg`).
+The 2.7.5 image stays (`Releases/EditForth-2.7.5-macOS.dmg`).
+The 2.7.4 image stays (`Releases/EditForth-2.7.4-macOS.dmg`).
+The 2.7.3 image stays (`Releases/EditForth-2.7.3-macOS.dmg`).
+The 2.7.1 image stays (`Releases/EditForth-2.7.1-macOS.dmg`).
+The 2.7.0 image stays (`Releases/EditForth-2.7.0-macOS.dmg`).
+Console stamp `Dec 4, 2026 5:17 PM`.
+
+**Console header stamp:**
+
+```text
+=== 64Forth 2.8.6 === Dec 4, 2026 5:17 PM ===
+```
+
+### Highlights
+
+- **Applications link.** The disk image includes a link named
+  Applications that points at `/Applications`, beside `EditForth.app`
+  and `README.txt`. Drag the app onto that link. The 2.8.5 image does
+  not include the link.
 
 ---
 
