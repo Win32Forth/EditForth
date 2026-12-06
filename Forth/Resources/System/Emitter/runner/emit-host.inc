@@ -29,6 +29,9 @@ enum { EMIT_COLS_MAX = 256, EMIT_ROWS_MAX = 128, EMIT_KEYCAP = 64 };
 
 typedef int64_t (*emit_host_fn)(int64_t, int64_t);
 
+/* Slots 0–37. Keep in step with reloc.fth #HOST-APP. */
+#define EMIT_HOST_SLOTS 38
+
 #include "emit-bi.inc"
 
 static int emit_opened = 0;
@@ -75,6 +78,9 @@ static void emit_init_palette(void) {
 static int64_t emit_keys[EMIT_KEYCAP];
 static int emit_kr = 0, emit_kw = 0;
 static int64_t emit_mouse_x = 0, emit_mouse_y = 0, emit_mouse_buttons = 0;
+/* Button bits seen since Forth last observed them. A down and an up can
+ * land in one drain; without this the click disappears. */
+static int64_t emit_mouse_sticky = 0;
 static NSWindow *emit_window = nil;
 static NSView *emit_view = nil;
 static CGFloat emit_cw = 9.0, emit_ch = 16.0;
@@ -154,6 +160,7 @@ static void emit_clear_mouse(void) {
   emit_mouse_x = 0;
   emit_mouse_y = 0;
   emit_mouse_buttons = 0;
+  emit_mouse_sticky = 0;
 }
 
 static void emit_key_push(int64_t c) {
@@ -245,6 +252,8 @@ static int64_t emit_map_key(NSEvent *ev) {
   emit_mouse_x = x;
   emit_mouse_y = y;
   emit_mouse_buttons = (int64_t)([NSEvent pressedMouseButtons] & 0x7);
+  if (emit_mouse_buttons)
+    emit_mouse_sticky |= emit_mouse_buttons;
 }
 - (void)drawRect:(NSRect)dirty {
   [[NSColor blackColor] setFill];
@@ -606,6 +615,16 @@ static int64_t host_app_cblit_depth(int64_t addr, int64_t nbytes, int64_t depth)
   if (n > need) n = need;
   memcpy(emit_pix, (const void *)(uintptr_t)addr, (size_t)n);
   if (n < need) memset(emit_pix + n, 0, (size_t)(need - n));
+  if (getenv("EMIT_DEBUG")) {
+    static int emit_pix_saw;
+    int nz = 0;
+    for (int i = 0; i < n; i++) if (emit_pix[i]) nz++;
+    if (!emit_pix_saw || (nz > 0 && emit_pix_saw == 1)) {
+      fprintf(stderr, "cblit depth %lld bytes %d nonzero %d\n",
+              (long long)depth, n, nz);
+      emit_pix_saw = nz > 0 ? 2 : 1;
+    }
+  }
   emit_pix_depth = d;
   emit_pix_stride = stride;
   emit_has_pix = 1;
@@ -783,15 +802,27 @@ static int64_t host_bi_isqrt_slot(int64_t a, int64_t r) {
 /* Slot 15: (APP-MOUSE) bl _host_app_mouse — x0=&x, x1=&y, x2=&buttons.
  * Capture x2 before the C prologue can clobber it (same pattern as BI). */
 static void host_app_mouse(int64_t *x, int64_t *y, int64_t *buttons) {
+  int64_t b;
   if (emit_headless || !emit_opened) {
     if (x) *x = 0;
     if (y) *y = 0;
     if (buttons) *buttons = 0;
     return;
   }
+  /* PAUSE does not pump. CE-UP loops on (APP-MOUSE) until the button
+   * is up, so a click never delivers mouse-up and the main thread
+   * beachballs. Drain first. Timeout 0 only takes events already queued. */
+  emit_pump_events(0);
+  b = emit_mouse_buttons;
+  if (b)
+    emit_mouse_sticky = 0;
+  else if (emit_mouse_sticky) {
+    b = emit_mouse_sticky;
+    emit_mouse_sticky = 0;
+  }
   if (x) *x = emit_mouse_x;
   if (y) *y = emit_mouse_y;
-  if (buttons) *buttons = emit_mouse_buttons;
+  if (buttons) *buttons = b;
 }
 
 __attribute__((noinline, optnone))
@@ -1257,14 +1288,193 @@ static int64_t host_system(int64_t cmd_ptr, int64_t len) {
   return -1;
 }
 
+/* Slots 34–37: CORES. The sliced kernel has no _kernel_task_run.
+ * ACTIVATE blrs slot 34 with the task in x0. STOP/PAUSE on a worker
+ * tail-branch to slot 35, which longjmps back to emit_task_run.
+ * Slot 36 is "is this thread a worker?". Slot 37 is CORES-JOIN. */
+#define CORE_N 10
+#define CORE_BACK 64
+
+static pthread_mutex_t core_mu = PTHREAD_MUTEX_INITIALIZER;
+static dispatch_queue_t core_q[CORE_N];
+static int core_depth[CORE_N];
+static int core_ready;
+static int core_inflight;
+static int core_join_waiters;
+static dispatch_semaphore_t core_join_sem;
+static uint64_t core_back[CORE_BACK];
+static int core_back_n;
+
+static _Thread_local sigjmp_buf emit_core_jmp;
+static _Thread_local int emit_on_core;
+static _Thread_local int emit_core_status;
+
+void emit_core_longjmp(int64_t status) {
+  emit_core_status = (int)status;
+  siglongjmp(emit_core_jmp, 1);
+}
+
+/* x0 = 0 on STOP, 1 on PAUSE. x27 is the task. VM regs are still live. */
+__attribute__((naked))
+static void host_core_leave(void) {
+  __asm__(
+    "str x19, [x27, #16]\n"
+    "str x20, [x27, #24]\n"
+    "str x22, [x27, #32]\n"
+    "str x23, [x27, #40]\n"
+    "b _emit_core_longjmp\n"
+  );
+}
+
+static int emit_task_run(uint64_t task) {
+  uint64_t ip, tos, dsp, rsp;
+  if (sigsetjmp(emit_core_jmp, 1) != 0) {
+    emit_on_core = 0;
+    return emit_core_status;
+  }
+  emit_on_core = 1;
+  memcpy(&ip,  (void *)(uintptr_t)(task + 16), 8);
+  memcpy(&tos, (void *)(uintptr_t)(task + 24), 8);
+  memcpy(&dsp, (void *)(uintptr_t)(task + 32), 8);
+  memcpy(&rsp, (void *)(uintptr_t)(task + 40), 8);
+  __asm__ volatile(
+    "mov x27, %0\n\t"
+    "mov x19, %1\n\t"
+    "mov x20, %2\n\t"
+    "mov x22, %3\n\t"
+    "mov x23, %4\n\t"
+    "movz x28, #0\n\t"
+    "ldr x21, [x19], #8\n\t"
+    "ldr x1, [x21]\n\t"
+    "br x1\n\t"
+    :
+    : "r"(task), "r"(ip), "r"(tos), "r"(dsp), "r"(rsp)
+    : "x0", "x1", "x2", "x3", "x16", "x17",
+      "x19", "x20", "x21", "x22", "x23", "x27", "x28", "x30", "memory"
+  );
+  return -1;
+}
+
+typedef struct {
+  uint64_t task;
+  int idx;
+} CoreJob;
+
+static void core_finish(uint64_t task, int idx);
+
+static void core_run(void *p) {
+  CoreJob *job = (CoreJob *)p;
+  uint64_t task = job->task;
+  int idx = job->idx;
+  free(job);
+  int rc = emit_task_run(task);
+  if (getenv("EMIT_DEBUG"))
+    fprintf(stderr, "core rc %d task %llx slot %d\n",
+            rc, (unsigned long long)task, idx);
+  if (rc == 1) {
+    CoreJob *again = (CoreJob *)malloc(sizeof *again);
+    if (!again) die("core job");
+    again->task = task;
+    again->idx = idx;
+    dispatch_async_f(core_q[idx], again, core_run);
+    return;
+  }
+  core_finish(task, idx);
+}
+
+static void core_ensure(void) {
+  if (core_ready) return;
+  core_join_sem = dispatch_semaphore_create(0);
+  for (int i = 0; i < CORE_N; i++) {
+    char name[32];
+    snprintf(name, sizeof name, "64Forth.core.%d", i);
+    core_q[i] = dispatch_queue_create(name, DISPATCH_QUEUE_SERIAL);
+    core_depth[i] = 0;
+  }
+  core_ready = 1;
+}
+
+static void core_launch(uint64_t task, int idx) {
+  CoreJob *job = (CoreJob *)malloc(sizeof *job);
+  if (!job) die("core job");
+  job->task = task;
+  job->idx = idx;
+  if (getenv("EMIT_DEBUG"))
+    fprintf(stderr, "core schedule %llx slot %d\n",
+            (unsigned long long)task, idx);
+  dispatch_async_f(core_q[idx], job, core_run);
+}
+
+static void core_finish(uint64_t task, int idx) {
+  (void)task;
+  pthread_mutex_lock(&core_mu);
+  if (core_depth[idx] > 0) core_depth[idx]--;
+  if (core_inflight > 0) core_inflight--;
+  uint64_t next = 0;
+  if (core_depth[idx] == 0 && core_back_n > 0) {
+    next = core_back[0];
+    memmove(core_back, core_back + 1, (size_t)(core_back_n - 1) * sizeof next);
+    core_back_n--;
+    core_depth[idx]++;
+  }
+  int signal = 0;
+  if (core_inflight == 0 && core_join_waiters > 0) {
+    core_join_waiters--;
+    signal = 1;
+  }
+  pthread_mutex_unlock(&core_mu);
+  if (next) core_launch(next, idx);
+  if (signal) dispatch_semaphore_signal(core_join_sem);
+}
+
+static int64_t host_core_schedule(int64_t task, int64_t unused) {
+  (void)unused;
+  pthread_mutex_lock(&core_mu);
+  core_ensure();
+  core_inflight++;
+  int idx = -1;
+  for (int i = 0; i < CORE_N; i++) {
+    if (core_depth[i] == 0) { idx = i; break; }
+  }
+  if (idx >= 0) {
+    core_depth[idx]++;
+    pthread_mutex_unlock(&core_mu);
+    core_launch((uint64_t)task, idx);
+    return 0;
+  }
+  if (core_back_n < CORE_BACK)
+    core_back[core_back_n++] = (uint64_t)task;
+  pthread_mutex_unlock(&core_mu);
+  return 0;
+}
+
+static int64_t host_core_is_worker(int64_t a, int64_t b) {
+  (void)a; (void)b;
+  return emit_on_core ? 1 : 0;
+}
+
+static int64_t host_core_join(int64_t a, int64_t b) {
+  (void)a; (void)b;
+  pthread_mutex_lock(&core_mu);
+  core_ensure();
+  if (core_inflight == 0) {
+    pthread_mutex_unlock(&core_mu);
+    return 0;
+  }
+  core_join_waiters++;
+  pthread_mutex_unlock(&core_mu);
+  dispatch_semaphore_wait(core_join_sem, DISPATCH_TIME_FOREVER);
+  return 0;
+}
+
 /* Slot 32: MS bl _nanosleep — x0=req timespec* x1=rem timespec*. */
 static int64_t host_ms_nanosleep(int64_t req, int64_t rem) {
   return (int64_t)nanosleep((const struct timespec *)(uintptr_t)req,
                             (struct timespec *)(uintptr_t)rem);
 }
 
-/* Slot table — must match Emitter reloc.fth HOST-APP slots 0–33. */
-static emit_host_fn host_fn[34] = {
+/* Slot table — must match Emitter reloc.fth HOST-APP slots 0–37. */
+static emit_host_fn host_fn[EMIT_HOST_SLOTS] = {
   host_app_open,
   host_app_close,
   host_app_blit,
@@ -1298,5 +1508,9 @@ static emit_host_fn host_fn[34] = {
   host_cwd_get,
   host_system,
   host_ms_nanosleep,
-  host_realloc
+  host_realloc,
+  host_core_schedule,
+  (emit_host_fn)(void *)host_core_leave,
+  host_core_is_worker,
+  host_core_join
 };

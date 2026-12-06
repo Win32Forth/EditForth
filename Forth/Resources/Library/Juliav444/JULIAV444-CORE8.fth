@@ -348,13 +348,12 @@ CREATE JV-SINUS
     JV-MAG
     DUP DUP X* JV-XX @ X*
     XSIN JV-XTAN JV-X>S JV-CF @ * JV-TMP !
+    \ > consumes the magnitude. No DROP on this path.
     JV-100 > IF
-      DROP
       JV-TMP @ S>D JV-24 SM/REM DROP
       JV-CT @ * 3000 * JV-CF @ +
       JV-PICK UNLOOP EXIT
     THEN
-    DROP
     JV-Z2 DUP XSIN JV-XTAN JV-X>S I * 3000 * JV-TMP ! JV-XX !
   LOOP
   JV-TMP @ JV-CT @ + JV-PICK ;
@@ -896,7 +895,6 @@ VARIABLE JV-TL
   DUP 8 = IF
     DROP -1 JV-MAN !
   ELSE
-    DUP
     DUP 0 = IF DROP 0 ['] JV-STD JV-USE ELSE
     DUP 1 = IF DROP 1 ['] JV-ANTI JV-USE ELSE
     DUP 2 = IF DROP 2 ['] JV-EXT JV-USE ELSE
@@ -1210,7 +1208,7 @@ VARIABLE JV-HBUF
   PREFRESH
   KEY DROP
   JV-HBUF @ ?DUP IF
-    G-PIX JV-PB CMOVE
+    DUP G-PIX JV-PB CMOVE
     FREE DROP
     0 JV-HBUF !
   THEN

@@ -31,7 +31,20 @@ DECIMAL
 \ Colon bodies start at CFA+16. CFA+8 is the DOES> slot (zero on colon words).
 : BODY  ( xt -- addr )  16 + ;
 
-512 CONSTANT REACH-MAX
+\ JULIAV444-CORE20 marks more than 512 xts (fixed point, graphics,
+\ twenty tasks, file words). A full list drops (DOVAR) and the
+\ stand-alone BASE write aborts.
+2048 CONSTANT REACH-MAX
+
+\ forth.s USER_DICT_MAX. The reserve is one mapped BSS span.
+\ 1 46 LSHIFT and 100.0e0 F>X sit above 4GiB and are 8-aligned,
+\ but they are not in this span. Fetching them is the
+\ "memory access error" from EMIT of JULIAV444-CORE20.
+268435456 CONSTANT /SA-DICT
+
+: SA-IN-DICT?  ( addr -- flag )
+  DUP USER-DICT U< IF  DROP FALSE EXIT  THEN
+  USER-DICT /SA-DICT + U< ;
 CREATE REACH-XTS  REACH-MAX CELLS ALLOT
 VARIABLE REACH-N
 VARIABLE REACH-WORK
@@ -92,12 +105,9 @@ VARIABLE SCAN-ADDR
     DUP COLON-WORD? IF  (MARK) EXIT  THEN
     LIT-MARK-DATA-OWNER EXIT
   THEN
-  \ Possible kernel VALUE PFA (TO G-PDIRTY? etc.). Only try @ on
-  \ plausible user VAs (≥4GiB, below 48-bit hole). Aligned color/RGB
-  \ immediates like $808080 must NOT be fetched (IMAGEVIEW chrome).
-  DUP $100000000 U< IF  DROP EXIT  THEN
-  DUP $0000800000000000 U< 0= IF  DROP EXIT  THEN
-  LIT-MARK-DATA-OWNER ;
+  \ Unused reserve past HERE is still mapped. A shift literal is not.
+  DUP SA-IN-DICT? IF  LIT-MARK-DATA-OWNER EXIT  THEN
+  DROP ;
 
 
 : (COLON-WALK)  ( body -- )
@@ -118,6 +128,10 @@ VARIABLE SCAN-ADDR
         DROP
         SCAN-MARK? @ IF  SCAN-ADDR @ 8 + @ LIT-PAYLOAD-MARK  THEN
         16 SCAN-ADDR +!  SCAN-ADDR @ SCAN-COVER
+      ELSE DUP FLIT-ADDR = IF
+        DROP
+        \ IEEE-64 bits follow FLIT. They are not an xt (3.0e0 is aligned).
+        16 SCAN-ADDR +!  SCAN-ADDR @ SCAN-COVER
       ELSE DUP BR-OP? IF
         DROP
         SCAN-ADDR @ 8 +                 \ offset cell
@@ -129,7 +143,7 @@ VARIABLE SCAN-ADDR
         SCAN-ADDR @ SCAN-COVER
       ELSE
         DROP  8 SCAN-ADDR +!  SCAN-ADDR @ SCAN-COVER
-      THEN THEN THEN
+      THEN THEN THEN THEN
     THEN
   AGAIN ;
 
@@ -151,14 +165,14 @@ VARIABLE SCAN-ADDR
     8 +
   AGAIN ;
 
-\ CONSTANT PFA (CFA+16) may hold an xt — e.g. (EMIT-GFX-KEY) or a user
-\ CONSTANT of an xt. LIT-PAYLOAD-MARK's USER-DICT fence skips kernel
-\ GRAPHICS xts; mark any high aligned payload so IMPORT-RELOC can map it.
+\ CONSTANT PFA (CFA+16) may hold an xt — e.g. (EMIT-GFX-KEY).
+\ Only a payload inside the dictionary reserve is an address.
+\ 1 62 LSHIFT is aligned and above 4GiB; marking it fetches it.
 : SCAN-DOCON  ( xt -- )
   16 + @
   DUP 7 AND IF  DROP EXIT  THEN
-  DUP $100000000 U< IF  DROP EXIT  THEN   \ small ints / non-VA
-  (MARK) ;
+  DUP SA-IN-DICT? IF  (MARK) EXIT  THEN
+  DROP ;
 
 \ Colon bodies are walked for callees. DODOES contribute DOES> fragments;
 \ DOCON contributes a possible xt payload. Plain CODE / DOVAR are leaves.

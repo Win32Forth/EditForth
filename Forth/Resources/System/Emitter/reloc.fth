@@ -64,10 +64,20 @@ $D61F0200 CONSTANT ARM-BR-X16
 \ 31 SYSTEM (blr x9 system_hook → /bin/sh -c).
 \ 32 MS (bl _nanosleep).
 \ 33 RESIZE (bl _realloc). Slots 12–14 are already the BI hooks.
+\ 34 CORES schedule (hook cell = MAGIC|34, blr from ACTIVATE).
+\ 35 core leave (tail B from STOP/PAUSE on a worker).
+\ 36 core is-worker (BL, x0 = 1 on a worker thread).
+\ 37 CORES-JOIN / COOP (BL _core_join_call).
 \ .quad = HOST-CALL-MAGIC|slot until HOST-BIND.
+\ The schedule hook cell lives in the data segment; emit-run also
+\ rewrites data cells that still hold this magic.
 
 $C0DE000000000000 CONSTANT HOST-CALL-MAGIC
-34 CONSTANT #HOST-APP
+38 CONSTANT #HOST-APP
+34 CONSTANT SA-SLOT-SCHED
+35 CONSTANT SA-SLOT-LEAVE
+36 CONSTANT SA-SLOT-ISWORKER
+37 CONSTANT SA-SLOT-JOIN
 128 CONSTANT #HOST-RELOC
 
 CREATE HOST-APP-VA     #HOST-APP CELLS ALLOT
@@ -712,6 +722,10 @@ VARIABLE SA-SP0-U
 \ Host up_var, and the stand-alone user area its cell points at.
 VARIABLE SA-UP-ABS
 VARIABLE SA-USER
+\ Host VAs of _core_is_worker, _core_leave, _core_join_call. 0 = unused.
+VARIABLE SA-ISWORKER-VA
+VARIABLE SA-LEAVE-VA
+VARIABLE SA-JOIN-VA
 \ Must match runner/emit-run.m SA_SP0_MAGIC. Planted in every cell that
 \ must become the empty DSP (FILE_POP_UNDER's stand-in, and TU_S0 / TU_DSP).
 \ TGT-RUN and emit-run overwrite every copy before entry.
@@ -1000,9 +1014,73 @@ $D63F0120 CONSTANT ARM-BLR-X9
   REPEAT
   ." sa-up: EXECUTE has no up_var ADRP" CR ABORT ;
 
+\ n-th ADRP+ADD absolute in a prim (0-based). 0 if the prim is shorter.
+: SA-NTH-ADRP  ( xt n -- abs|0 )
+  {: xt n | code u off i abs -- :}
+  xt PRIM-SPAN TO u TO code
+  0 TO off  0 TO i
+  BEGIN  off 8 + u U> 0=  WHILE
+    code off ADRP-ADD-ABS TO abs
+    abs IF
+      i n = IF  abs EXIT  THEN
+      i 1+ TO i
+      off 8 + TO off
+    ELSE
+      off 4 + TO off
+    THEN
+  REPEAT
+  0 ;
+
+\ First out-of-span B (bl?=0) or BL (bl?=1) in a prim. 0 if none.
+: SA-FIRST-EXT  ( xt bl? -- va|0 )
+  {: xt bl? | code u off insn tgt kind -- :}
+  xt PRIM-SPAN TO u TO code
+  0 TO off
+  BEGIN  off u <  WHILE
+    code off + W@ TO insn
+    insn B/BL? IF
+      insn $FC000000 AND $94000000 = IF  1  ELSE  0  THEN  TO kind
+      kind bl? = IF
+        insn code off + B/BL-TGT TO tgt
+        tgt code u IN-SPAN? 0= IF  tgt EXIT  THEN
+      THEN
+    THEN
+    off 4 + TO off
+  REPEAT
+  0 ;
+
+\ Last out-of-span B (bl?=0) or BL (bl?=1). CORES-JOIN's first BL is
+\ the console-only error print; the join call is the later one.
+: SA-LAST-EXT  ( xt bl? -- va|0 )
+  {: xt bl? | code u off insn tgt kind found -- :}
+  xt PRIM-SPAN TO u TO code
+  0 TO off  0 TO found
+  BEGIN  off u <  WHILE
+    code off + W@ TO insn
+    insn B/BL? IF
+      insn $FC000000 AND $94000000 = IF  1  ELSE  0  THEN  TO kind
+      kind bl? = IF
+        insn code off + B/BL-TGT TO tgt
+        tgt code u IN-SPAN? 0= IF  tgt TO found  THEN
+      THEN
+    THEN
+    off 4 + TO off
+  REPEAT
+  found ;
+
 : SA-UP-SETUP  ( -- )
   SA-UP-DISCOVER
-  /SA-USER SA-DATA-ALLOT SA-USER !
+  \ CORES compares x27 to the console_task symbol. The stand-alone user
+  \ area has to be that symbol's data span, or CORES refuses to arm.
+  ['] CORES MARKED? IF
+    ['] CORES 0 SA-NTH-ADRP DUP 0= IF
+      DROP ." sa-up: CORES has no console_task ADRP" CR ABORT
+    THEN
+    /SA-USER SA-BSS-ENSURE-SZ
+  ELSE
+    /SA-USER SA-DATA-ALLOT
+  THEN
+  SA-USER !
   \ Word, PAD, input, source stack, eval stack. Same order as (TASK-INIT).
   SA-USER @ 280 + 4096 + 4096 +
   DUP 216 SA-UP-PTR!
@@ -1207,8 +1285,57 @@ $D63F0120 CONSTANT ARM-BLR-X9
   REPEAT
   new ;
 
+: SA-VA-HIT?  ( tgt va -- flag )
+  DUP 0= IF  2DROP FALSE EXIT  THEN
+  = ;
+
+\ Retarget STOP/PAUSE/CORES-JOIN branches at the core runtime, which is
+\ not a BOOT_WORD and is not copied into the image.
+: SA-CORE-PATCH?  ( npc tgt -- flag )
+  DUP SA-ISWORKER-VA @ SA-VA-HIT? IF
+    DROP DUP W@ SA-SLOT-ISWORKER PATCH-BL-HOST  TRUE EXIT
+  THEN
+  DUP SA-JOIN-VA @ SA-VA-HIT? IF
+    DROP DUP W@ SA-SLOT-JOIN PATCH-BL-HOST  TRUE EXIT
+  THEN
+  DUP SA-LEAVE-VA @ SA-VA-HIT? IF
+    DROP DUP W@ SA-SLOT-LEAVE PATCH-BL-HOST  TRUE EXIT
+  THEN
+  2DROP FALSE ;
+
+: SA-CORES-DISCOVER  ( -- )
+  0 SA-ISWORKER-VA !  0 SA-LEAVE-VA !  0 SA-JOIN-VA !
+  ['] STOP MARKED? IF
+    ['] STOP 1 SA-FIRST-EXT SA-ISWORKER-VA !
+    ['] STOP 0 SA-FIRST-EXT SA-LEAVE-VA !
+  THEN
+  ['] CORES-JOIN MARKED? IF
+    ['] CORES-JOIN 1 SA-LAST-EXT SA-JOIN-VA !
+  THEN
+  SA-ISWORKER-VA @ IF
+    ." sa-cores is-worker " SA-ISWORKER-VA @ U.
+    ."  leave " SA-LEAVE-VA @ U.
+    ."  join " SA-JOIN-VA @ U. CR
+  THEN ;
+
+\ ACTIVATE's 6th ADRP+ADD is core_schedule_hook (0-based index 5).
+\ The cell is a zeroed BSS stand-in. Plant MAGIC|slot so emit-run
+\ writes the scheduler. The kernel still does ldr / cbz / blr.
+: SA-CORES-BIND  ( -- )
+  ['] ACTIVATE MARKED? 0= IF  EXIT  THEN
+  ['] CORES MARKED? 0= IF  EXIT  THEN
+  ['] ACTIVATE 5 SA-NTH-ADRP DUP 0= IF
+    DROP ." sa-cores: ACTIVATE has no schedule hook" CR ABORT
+  THEN
+  SA-BSS-FIND DUP 0= IF
+    DROP ." sa-cores: schedule hook was not sliced" CR ABORT
+  THEN
+  HOST-CALL-MAGIC SA-SLOT-SCHED OR SWAP !
+  ." sa-cores schedule hooked" CR ;
+
 \ Install once SA-HELP-RELOC-BSS exists (DEFER was NOP above).
 : (SA-PATCH-BL-HELPER)  ( npc tgt -- )
+  2DUP SA-CORE-PATCH? IF  2DROP EXIT  THEN
   {: npc tgt | code u new patch -- :}
   tgt SA-BLOCK-OF TO u TO code
   code IF
@@ -1245,6 +1372,7 @@ $D63F0120 CONSTANT ARM-BLR-X9
 \ and any other out-of-span B). Uncopyable host/debugger targets become NOP
 \ so a console emit is not aborted.
 : (SA-PATCH-B-HELPER)  ( npc tgt -- )
+  2DUP SA-CORE-PATCH? IF  2DROP EXIT  THEN
   {: npc tgt | code u new patch -- :}
   tgt SA-BLOCK-OF TO u TO code
   code IF
@@ -1295,7 +1423,7 @@ $D63F0120 CONSTANT ARM-BLR-X9
   xt COLON-WORD? IF  EXIT  THEN
   xt DATA-WORD? IF  EXIT  THEN   \ host import — never patch host CFA/PFA
   \ 0BRANCH is always a custom guard-free body (no host data_stack ADRP).
-  \ PAD/BASE etc. are DOVAR data under /EMIT-STANDALONE (see SA-GLOBAL-PRIM?).
+  \ BASE is DOVAR data under /EMIT-STANDALONE (see SA-GLOBAL-PRIM?).
   xt 0BRANCH-ADDR = IF  EXIT  THEN
   ?EMIT-STANDALONE IF
     xt SA-GLOBAL-PRIM? IF  EXIT  THEN
@@ -1326,11 +1454,74 @@ $D63F0120 CONSTANT ARM-BLR-X9
     off 4 + TO off
   REPEAT ;
 
+: LDR64-LIT?  ( insn -- flag )
+  $FF000000 AND $58000000 = ;
+
+: LDR64-LIT-RT  ( insn -- rt )
+  $1F AND ;
+
+\ pc + SignExtend(imm19)*4. imm19 is bits 23:5.
+: LDR64-LIT-ADDR  ( pc insn -- addr )
+  5 RSHIFT $7FFFF AND
+  45 LSHIFT 45 ARSHIFT
+  2 LSHIFT + ;
+
+\ LDR Xt,[Xt] with a zero unsigned offset.
+: LDR64-SELF?  ( insn -- flag )
+  DUP $FFFFFC00 AND $F9400000 <> IF  DROP FALSE EXIT  THEN
+  DUP 5 RSHIFT $1F AND  SWAP $1F AND = ;
+
+\ XLEAVE loads cfa_loop then cfa_plusloop and compares threaded cells
+\ to those xts. The stand-alone copy still holds the host cell address
+\ and dereferences it, so the scan walks off the word. The pool quad is
+\ already ptr-relocated: store the image CFA and NOP the dereference.
+\ First pair is (LOOP), second is (+LOOP). A missing (+LOOP) reuses
+\ (LOOP). A literal 0 would match a zero cell and rebase to the load base.
+: SA-LEAVE-FIX  ( -- )
+  ?EMIT-STANDALONE 0= IF  EXIT  THEN
+  ['] LEAVE MAP-FIND DUP 0= IF  DROP EXIT  THEN
+  {: cfa | base n off insn lit rt loop plus pairs -- :}
+  cfa 8 + TO base
+  ['] LEAVE PRIM-SPAN NIP TO n
+  ['] (LOOP) MAP-FIND TO loop
+  loop 0= IF  ." sa-leave: (LOOP) not mapped" CR ABORT  THEN
+  ['] (+LOOP) MAP-FIND DUP 0= IF  DROP loop THEN  TO plus
+  0 TO pairs
+  0 TO off
+  BEGIN  off 12 + n <=  WHILE
+    base off + W@ TO insn
+    insn LDR64-LIT?
+    base off + 4 + W@ ARM-NOP = AND
+    base off + 8 + W@ LDR64-SELF? AND
+    IF
+      insn LDR64-LIT-RT TO rt
+      base off + 8 + W@ LDR64-LIT-RT rt = IF
+        base off + insn LDR64-LIT-ADDR TO lit
+        lit TGT-ORG @ TGT-END @ WITHIN 0= IF
+          ." sa-leave: pool outside image" CR ABORT
+        THEN
+        pairs IF  plus  ELSE  loop  THEN  lit !
+        ARM-NOP  base off + 8 + W!
+        pairs 1+ TO pairs
+        off 12 + TO off
+      ELSE
+        off 4 + TO off
+      THEN
+    ELSE
+      off 4 + TO off
+    THEN
+  REPEAT
+  pairs 2 <> IF
+    ." sa-leave: expected 2 loop pairs, saw " pairs . CR ABORT
+  THEN
+  ." sa-leave fixed" CR ;
+
 : (TGT-RELOC)  {: | i -- :}
   HOST-RELOC-CLEAR
   SA-HELP-CLEAR
   SA-BLOCK-SETUP
   SA-EXCEPT-SETUP
+  SA-CORES-DISCOVER
   HOST-APP-DISCOVER
   0 TO i
   BEGIN  i TGT-MAPN @ <  WHILE
@@ -1342,6 +1533,8 @@ $D63F0120 CONSTANT ARM-BLR-X9
   SA-FIX-BI-HOOKS
   SA-FIX-TIME-DATE
   SA-FIX-SYSTEM
+  SA-CORES-BIND
+  SA-LEAVE-FIX
   ." host-relocs " HOST-RELOC-N @ . CR ;
 
 ' (TGT-RELOC) IS TGT-RELOC  \ fill forward reference.

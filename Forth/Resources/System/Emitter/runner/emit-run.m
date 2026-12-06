@@ -15,6 +15,8 @@
 #include <stdlib.h>
 #include <string.h>
 #include <signal.h>
+#include <setjmp.h>
+#include <pthread.h>
 #include <unistd.h>
 #include <limits.h>
 #include <sys/mman.h>
@@ -22,6 +24,8 @@
 #include <libkern/OSCacheControl.h>
 #include <mach-o/dyld.h>
 #endif
+
+static void die(const char *msg);
 
 #include "emit-host.inc"
 
@@ -294,12 +298,27 @@ int main(int argc, char **argv) {
     rebase_cell(cell, code_base, code_len, data_base, data_len, buf, data);
   }
 
+  /* Data-segment hook cells (CORES schedule). Code quads use host relocs. */
+  if (data_len) {
+    for (uint64_t off = 0; off + 8 <= data_len; off += 8) {
+      uint64_t v = rd_u64(data + off);
+      if ((v & 0xFFFF000000000000ULL) != 0xC0DE000000000000ULL) continue;
+      uint32_t slot = (uint32_t)(v & 0xFFFF);
+      if (slot >= EMIT_HOST_SLOTS || !host_fn[slot]) die("data hook slot");
+      uint64_t fn = (uint64_t)(uintptr_t)host_fn[slot];
+      memcpy(data + off, &fn, 8);
+      if (getenv("EMIT_DEBUG"))
+        fprintf(stderr, "data hook slot %u at data+%llx\n", slot,
+                (unsigned long long)off);
+    }
+  }
+
   /* Host-call fixups: .quad MAGIC|slot → host_fn[slot] */
   for (uint64_t i = 0; i < reloc_n; i++) {
     uint32_t off = rd_u32(rel + i * 8);
     uint32_t slot = rd_u32(rel + i * 8 + 4);
     if (off + 8 > code_len) die("reloc off");
-    if (slot >= 34 || !host_fn[slot]) die("reloc slot");
+    if (slot >= EMIT_HOST_SLOTS || !host_fn[slot]) die("reloc slot");
     uint64_t fn = (uint64_t)(uintptr_t)host_fn[slot];
     memcpy(buf + off, &fn, 8);
   }

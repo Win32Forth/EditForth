@@ -54,11 +54,33 @@ CREATE EMIT-TITLE      64 ALLOT         \ counted title for SLITERAL into wrappe
 : (EMIT-S+)  ( c-addr u dest -- )
   {: a u dest | n -- :}
   dest C@ TO n
-  n u + /EMIT-PB 1- > IF
+  \ Counted emit paths store the length in one byte. A longer sum
+  \ used to wrap (JULIAV444-CORE20's pack line became "/User").
+  n u + 255 > IF
     ." EMIT-APP: path too long" CR ABORT
   THEN
   a  dest CHAR+ n +  u MOVE
   n u + dest C! ;
+
+\ SYSTEM lines do not fit in a counted string. Length is a cell.
+VARIABLE EMIT-CMDLEN
+
+: (EMIT-CMD0)  ( -- )  0 EMIT-CMDLEN ! ;
+
+: (EMIT-CMD+)  ( c-addr u -- )
+  {: a u | n -- :}
+  EMIT-CMDLEN @ TO n
+  n u + 1023 > IF
+    ." EMIT-APP: command too long" CR ABORT
+  THEN
+  a  EMIT-CMDBUF n +  u MOVE
+  n u + EMIT-CMDLEN ! ;
+
+: (EMIT-CMDCH)  ( char -- )
+  PAD C!  PAD 1 (EMIT-CMD+) ;
+
+: (EMIT-CMDQ)  ( c-addr u -- )
+  [CHAR] ' (EMIT-CMDCH)  (EMIT-CMD+)  [CHAR] ' (EMIT-CMDCH) ;
 
 : (EMIT-CH+)  ( char dest -- )
   SWAP PAD C!  PAD 1 ROT (EMIT-S+) ;
@@ -203,10 +225,10 @@ CREATE EMIT-TITLE      64 ALLOT         \ counted title for SLITERAL into wrappe
 : (EMIT-MKDIR)  ( c-addr u -- )
   {: a u -- :}
   u 1 = IF  a C@ [CHAR] . = IF  EXIT  THEN THEN
-  EMIT-CMDBUF (EMIT-S0)
-  S" mkdir -p " EMIT-CMDBUF (EMIT-S+)
-  a u EMIT-CMDBUF (EMIT-QUOTE+)
-  EMIT-CMDBUF COUNT SYSTEM IF
+  (EMIT-CMD0)
+  S" mkdir -p " (EMIT-CMD+)
+  a u (EMIT-CMDQ)
+  EMIT-CMDBUF EMIT-CMDLEN @ SYSTEM IF
     ." EMIT-APP: mkdir failed: " a u TYPE CR
     ."   (need a writable folder beside the source; bundle Resources are read-only)" CR
     ABORT
@@ -214,17 +236,17 @@ CREATE EMIT-TITLE      64 ALLOT         \ counted title for SLITERAL into wrappe
 
 : (EMIT-PACK)  ( -- )  \ uses EMIT-NAMEBUF, EMIT-IMGBUF, outdir left in EMIT-TMP
   (EMIT-RESOLVE-SH)
-  EMIT-CMDBUF (EMIT-S0)
-  EMIT-APP-BUILD COUNT EMIT-CMDBUF (EMIT-QUOTE+)
-  BL EMIT-CMDBUF (EMIT-CH+)
-  EMIT-NAMEBUF COUNT EMIT-CMDBUF (EMIT-QUOTE+)
-  BL EMIT-CMDBUF (EMIT-CH+)
-  EMIT-IMGBUF COUNT EMIT-CMDBUF (EMIT-QUOTE+)
-  BL EMIT-CMDBUF (EMIT-CH+)
-  EMIT-TMP COUNT EMIT-CMDBUF (EMIT-QUOTE+)
-  EMIT-CMDBUF COUNT SYSTEM IF
+  (EMIT-CMD0)
+  EMIT-APP-BUILD COUNT (EMIT-CMDQ)
+  BL (EMIT-CMDCH)
+  EMIT-NAMEBUF COUNT (EMIT-CMDQ)
+  BL (EMIT-CMDCH)
+  EMIT-IMGBUF COUNT (EMIT-CMDQ)
+  BL (EMIT-CMDCH)
+  EMIT-TMP COUNT (EMIT-CMDQ)
+  EMIT-CMDBUF EMIT-CMDLEN @ SYSTEM IF
     ." EMIT-APP: app-build.sh failed" CR
-    ."   cmd: " EMIT-CMDBUF COUNT TYPE CR ABORT
+    ."   cmd: " EMIT-CMDBUF EMIT-CMDLEN @ TYPE CR ABORT
   THEN ;
 
 : (EMIT-SAVE+PACK)  ( xt c-addr u -- )
@@ -423,18 +445,18 @@ S" CR"         (EMIT-GFX-XT) CONSTANT (EMIT-GFX-CR)
 \ open -a Terminal '<dir>'  — macOS Terminal at that folder.
 : OPEN-TERMINAL-AT  ( c-addr u -- n )
   {: a u -- :}
-  EMIT-CMDBUF (EMIT-S0)
-  S" open -a Terminal " EMIT-CMDBUF (EMIT-S+)
-  a u EMIT-CMDBUF (EMIT-QUOTE+)
-  EMIT-CMDBUF COUNT SYSTEM ;
+  (EMIT-CMD0)
+  S" open -a Terminal " (EMIT-CMD+)
+  a u (EMIT-CMDQ)
+  EMIT-CMDBUF EMIT-CMDLEN @ SYSTEM ;
 
 \ open '<path.app>'  — launch a macOS .app (or any path open(1) accepts).
 : OPEN-APP  ( c-addr u -- n )
   {: a u -- :}
-  EMIT-CMDBUF (EMIT-S0)
-  S" open " EMIT-CMDBUF (EMIT-S+)
-  a u EMIT-CMDBUF (EMIT-QUOTE+)
-  EMIT-CMDBUF COUNT SYSTEM ;
+  (EMIT-CMD0)
+  S" open " (EMIT-CMD+)
+  a u (EMIT-CMDQ)
+  EMIT-CMDBUF EMIT-CMDLEN @ SYSTEM ;
 
 \ Launch the .app path left in EMIT-APPBUF by the last successful EMIT-*.
 : RUN-EMITTED  ( -- n )

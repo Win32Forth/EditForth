@@ -224,8 +224,9 @@ VARIABLE DE-BEST
 
 \ Prim bodies that ADRP to 64Forth BSS/globals cannot be copied as raw ARM.
 \ Under /EMIT-STANDALONE, carve them as DOVAR data in the RW segment instead.
+\ PAD is the real prim: it returns this task's TU_PAD_PTR. A shared
+\ DOVAR pad makes CORES workers (MANSHOW-CORE) stamp the same scratch.
 : SA-GLOBAL-PRIM?  ( xt -- flag )
-  DUP ['] PAD = IF  DROP TRUE EXIT  THEN
   ['] BASE = ;
 
 : RESERVE-SA-GLOBAL  ( xt -- )
@@ -396,16 +397,11 @@ VARIABLE DOES-N
     TGT, EXIT
   THEN
   DATA-REBASE IF  TGT-HERE 0 PTR-RELOC-ADD  TGT, EXIT  THEN
-  \ Stand-alone: leftover host VAs become `!`/`@` into IDE memory → SEGV.
-  \ Do not treat sign-extended immediates (-1 TRUE, -2, …) as pointers —
-  \ those are $FFFF… in the high bits, not canonical user VAs.
+  \ A dictionary address that did not rebase is a host pointer.
+  \ 1 46 LSHIFT is outside /SA-DICT; it is an integer and stays.
   ?EMIT-STANDALONE IF
-    DUP $FFFF000000000000 AND 0= IF          \ not sign-extended neg
-      DUP $100000000 U< 0= IF               \ above low 4GiB
-        DUP $0000800000000000 U< IF         \ below 48-bit user VA hole
-          ." LIT: unmapped host addr " DUP U. CR ABORT
-        THEN
-      THEN
+    DUP SA-IN-DICT? IF
+      ." LIT: unmapped host addr " DUP U. CR ABORT
     THEN
   THEN
   TGT, ;
@@ -434,11 +430,29 @@ VARIABLE DOES-N
 \ Keep:
 \   - integers below 4 GiB (DOCON / SCAN-DOCON cutoff): ED-CAP0, VED-CAP,
 \     BI-BASE (1e9)
+\   - integers outside the dictionary reserve: 1 46 LSHIFT, (X62), JV-100
 \   - sign-extended negatives (-1, -2, …) — same rule as LIT-PAYLOAD;
 \     unsigned ">= 4GiB" would otherwise zero -1 CONSTANT / VALUE
 \ Host malloc is a canonical user VA above 4 GiB (top bits clear).
 \ Older $10000 / $100000 thresholds zeroed size CONSTANTs (empty Open,
 \ BI!U UM/MOD with BI-BASE=0 → SEGV).
+\ Fixed-point constants (1 62 LSHIFT, 100.0e0 F>X) are in that same
+\ numeric range and must be kept. Zero a cell only when it is inside
+\ the dictionary reserve or it is the live G-PIX / G-BUF pointer.
+: SA-HOST-PTR?  ( v -- flag )
+  DUP SA-IN-DICT? IF  DROP TRUE EXIT  THEN
+  [DEFINED] G-PIX [IF]
+    G-PIX ?DUP IF
+      OVER = IF  DROP TRUE EXIT  THEN
+    THEN
+  [THEN]
+  [DEFINED] G-BUF [IF]
+    G-BUF @ ?DUP IF
+      OVER = IF  DROP TRUE EXIT  THEN
+    THEN
+  [THEN]
+  DROP FALSE ;
+
 : SA-SANITIZE-DOVAR  ( new u -- )
   {: new u | a end v -- :}
   new 16 + TO a
@@ -451,8 +465,14 @@ VARIABLE DOES-N
         v $100000000 U< 0= IF     \ keep small integers / buffer sizes
           v MAP-FIND ?DUP IF  DROP  \ keep mapped xt
           ELSE
-            v DATA-REBASE IF  a !   \ slide into sliced data
-            ELSE  0 a !  THEN       \ foreign (host heap, etc.) → 0
+            v DATA-REBASE IF
+              a !                    \ slide into sliced data
+              \ Emit-time data VA. emit-run rebases the cell or ACTIVATE
+              \ stores through the old TU_R0 and the window dies on launch.
+              a 1 PTR-RELOC-ADD
+            ELSE
+              v SA-HOST-PTR? IF  0 a !  THEN
+            THEN
           THEN
         THEN
       THEN
@@ -483,10 +503,11 @@ VARIABLE DOES-N
   xt DOCON? IF
     \ CONSTANT of an xt must be reachable; leftover host CFA → EXECUTE SEGV.
     new 16 + @ IO-REMAP
-    DUP $100000000 U< IF  DROP
-    ELSE  MAP-FIND 0= IF
-      ." DOCON: unmapped xt PFA in " xt NAME>STRING TYPE CR ABORT
-    THEN THEN
+    DUP SA-IN-DICT? IF
+      MAP-FIND 0= IF
+        ." DOCON: unmapped xt PFA in " xt NAME>STRING TYPE CR ABORT
+      THEN
+    ELSE  DROP  THEN
     new u IMPORT-RELOC-XT-CELLS
   THEN
   xt DODOES? IF
@@ -511,6 +532,8 @@ VARIABLE DOES-N
       MAP-CELL 8 +                  \ mid or final EXIT
     ELSE DUP LIT-ADDR = IF
       MAP-CELL 8 + DUP @ LIT-PAYLOAD, 8 +
+    ELSE DUP FLIT-ADDR = IF
+      MAP-CELL 8 + DUP @ TGT, 8 +
     ELSE DUP BR-OP? IF
       MAP-CELL 8 + DUP @ TGT, 8 +
     ELSE DUP SLIT-ADDR = IF
@@ -520,7 +543,7 @@ VARIABLE DOES-N
       SLIT-SKIP
     ELSE
       MAP-CELL 8 +
-    THEN THEN THEN THEN
+    THEN THEN THEN THEN THEN
   AGAIN ;
 
 : WRITE-COLON  ( xt -- )
@@ -589,8 +612,8 @@ VARIABLE DOES-N
   DUP ['] (NEXT) = IF  DROP EXIT  THEN
   DUP COLON-WORD? IF  DROP EXIT  THEN
   DUP DATA-WORD? IF  DROP EXIT  THEN   \ host import — no copied body
-  \ Stand-alone PAD/BASE are DOVAR in the data seg (no code to stitch).
-  \ Hostdata still copies those prims — must stitch B (NEXT) or SIGILL.
+  \ Stand-alone BASE is a DOVAR in the data seg (no code to stitch).
+  \ Hostdata still copies that prim — must stitch B (NEXT) or SIGILL.
   DUP SA-GLOBAL-PRIM? ?EMIT-STANDALONE AND IF  DROP EXIT  THEN
   DUP MAP-FIND 8 +                  \ payload
   SWAP PRIM-SPAN NIP +              \ addr just after copied bytes

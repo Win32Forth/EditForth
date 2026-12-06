@@ -1,14 +1,44 @@
 # 64Forth development status
 
-**Current:** **2.8.6** (build **44**) — Applications link.
-Disk image `Releases/EditForth-2.8.6-macOS.dmg`. The 2.8.5 image stays.
-The 2.8.4 image stays.
-The 2.8.3 image stays. The 2.8.2 image stays. The 2.8.1 image stays.
-The 2.8.0 image stays. The 2.7.6 image stays. The 2.7.5 image stays.
-The 2.7.4 image stays. The 2.7.3 image stays. The 2.7.1 image stays.
-The 2.7.0 image stays.
+**Current:** **2.8.7** (build **45**) — Julia emit and pictures.
+Disk image `Releases/EditForth-2.8.7-macOS.dmg`. The 2.8.6 image stays.
+Images older than 2.8.6 are not in Releases.
 
-**Last updated:** 2026-12-04
+**Last updated:** 2026-12-06
+
+---
+
+## v2.8.7 — Julia emit and pictures
+
+**Version strings:** marketing **2.8.7**, build **45**. Disk image
+`Releases/EditForth-2.8.7-macOS.dmg`. Signed with Developer ID and
+notarized by Apple. The 2.8.6 image stays
+(`Releases/EditForth-2.8.6-macOS.dmg`).
+Images older than 2.8.6 are not in Releases.
+Console stamp `Dec 6, 2026 5:58 PM`.
+
+**Console header stamp:**
+
+```text
+=== 64Forth 2.8.7 === Dec 6, 2026 5:58 PM ===
+```
+
+### Highlights
+
+- **Julia pictures.** Key 6 (tiger) keeps the stack. R (random) keeps
+  one style number. ? (help) restores the pixels and frees the buffer
+  it allocated. `JULIAV444.fth`, `JULIAV444-CORE4.fth`,
+  `JULIAV444-CORE8.fth`, and `JULIAV444-CORE20.fth` all have that fix.
+- **Emitted LEAVE.** An emitted program that uses `LEAVE`, including
+  anti-julia (key 2), compares threaded cells with the image `(LOOP)`
+  and `(+LOOP)`.
+- **Emitting JULIAV444-CORE20.** The reach list holds 2048 words. A
+  fixed-point constant such as `1 46 LSHIFT` or `JV-100` stays a
+  number. The pack command keeps its full path.
+- **Emitted CORES.** A stand-alone `CORES` program schedules its
+  workers, and each worker has its own `PAD`. A click that zooms is
+  reported once, then the button reads up. `MANSHOW-CORE` stays up
+  when you click to zoom.
 
 ---
 
