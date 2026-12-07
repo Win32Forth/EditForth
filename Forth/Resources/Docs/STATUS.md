@@ -39,6 +39,10 @@ Console stamp `Dec 6, 2026 5:58 PM`.
   workers, and each worker has its own `PAD`. A click that zooms is
   reported once, then the button reads up. `MANSHOW-CORE` stays up
   when you click to zoom.
+- **Checked.** `scripts/release.sh` archive, validate, emit-smoke, and dmg:
+  ANS-VALIDATE 395 passed, 0 failed; Hayes `ALL COUNTS ZERO — PASS`;
+  dbg-span PASS; VED64 emit produced `VED64.app`. The disk image was
+  archived again after this line.
 
 ---
 
