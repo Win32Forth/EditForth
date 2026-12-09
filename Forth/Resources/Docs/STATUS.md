@@ -36,6 +36,10 @@ Console stamp `Dec 9, 2026 12:37 PM`.
   default. 256K matches qwen3.5:4b. On this 24 GB Mac, keep
   qwen3.8:27b at 8K or 16K. OpenAI-compatible calls do not send
   `num_ctx`.
+- **Checked.** `scripts/release.sh` archive, validate, emit-smoke, and dmg:
+  ANS-VALIDATE 395 passed, 0 failed; Hayes `ALL COUNTS ZERO — PASS`;
+  dbg-span PASS; VED64 emit produced `VED64.app`. The disk image was
+  archived again after this line.
 
 ---
 
