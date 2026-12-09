@@ -1,10 +1,41 @@
 # 64Forth development status
 
-**Current:** **2.8.7** (build **45**) — Julia emit and pictures.
-Disk image `Releases/EditForth-2.8.7-macOS.dmg`. The 2.8.6 image stays.
+**Current:** **2.8.8** (build **46**) — Ask Forth thinking and 256K.
+Disk image `Releases/EditForth-2.8.8-macOS.dmg`. The 2.8.7 image stays.
+The 2.8.6 image stays.
 Images older than 2.8.6 are not in Releases.
 
-**Last updated:** 2026-12-06
+**Last updated:** 2026-12-09
+
+---
+
+## v2.8.8 — Ask Forth thinking and 256K
+
+**Version strings:** marketing **2.8.8**, build **46**. Disk image
+`Releases/EditForth-2.8.8-macOS.dmg`. Signed with Developer ID and
+notarized by Apple. The 2.8.7 image stays
+(`Releases/EditForth-2.8.7-macOS.dmg`).
+The 2.8.6 image stays (`Releases/EditForth-2.8.6-macOS.dmg`).
+Images older than 2.8.6 are not in Releases.
+Console stamp `Dec 9, 2026 12:37 PM`.
+
+**Console header stamp:**
+
+```text
+=== 64Forth 2.8.8 === Dec 9, 2026 12:37 PM ===
+```
+
+### Highlights
+
+- **Thinking.** Each Ollama profile has Think before answering. New
+  profiles start on, matching qwen3.5. A saved profile that already
+  turned thinking off stays off. A profile with no saved value thinks.
+  The session header records `Thinking: on` or `Thinking: off`.
+  OpenAI-compatible profiles do not send this field.
+- **Context window.** The menu adds 256K (262144 tokens). 32K stays the
+  default. 256K matches qwen3.5:4b. On this 24 GB Mac, keep
+  qwen3.8:27b at 8K or 16K. OpenAI-compatible calls do not send
+  `num_ctx`.
 
 ---
 

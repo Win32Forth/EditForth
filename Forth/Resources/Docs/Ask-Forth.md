@@ -33,22 +33,34 @@ Hybrid. **2.8.4:** Chat and Stack Picture share the panel. Stack Picture
 follows the caret in the open `.fth`, `.fs`, or `.f` file, or an untitled
 buffer. The left side is the data stack after the word just before the
 caret. The right side lists catalog words that fit that stack. The list
-does not insert text.
+does not insert text. **2.8.8:** each Ollama profile has **Think before
+answering**. New profiles start on, matching `qwen3.5`. A saved profile
+that turned thinking off stays off. The context menu adds **256K**.
+**32K** stays the default. **256K** matches `qwen3.5:4b`. On this 24 GB
+Mac, keep `qwen3.8:27b` at **8K** or **16K**.
 
 ## Requirements (providers)
 
 Ask Forth talks to a pluggable **`LLMClient`** through **saved model
 profiles**. Use the panel **Model** picker to switch; open **Models…** to add
-or edit name, provider, model id, **Temperature**, **Context window**, Base
-URL, and per-profile API key. Temperature defaults to **0.3** (steadier code
-than typical server defaults ~0.7–0.8) and is sent on every Ask / Enhance
-request. **Context window** is Ollama `options.num_ctx`: the token budget for
-the prompt and the reply together. The default is **32K** (32768), which
-matches `qwen2.5-coder:7b` and `:14b`. Choices are **2K, 4K, 8K, 16K, 32K, and
-64K**. A model card that says 256K still gets the profile value, so Ollama does
-not reserve that whole window. OpenAI-compatible calls do not send `num_ctx`. A
-saved profile with no context field loads as **32K**. The model caption shows
-the size (for example `32K`). The AskForth header records `Context window: N`.
+or edit name, provider, model id, **Temperature**, **Context window**,
+**Think before answering** (Ollama), Base URL, and per-profile API key.
+Temperature defaults to **0.3** (steadier code than typical server defaults
+~0.7–0.8) and is sent on every Ask / Enhance request. **Context window** is
+Ollama `options.num_ctx`: the token budget for the prompt and the reply
+together. The default is **32K** (32768), which matches `qwen2.5-coder:7b`.
+Choices are **2K, 4K, 8K, 16K, 32K, 64K, and 256K**. **256K** matches
+`qwen3.5:4b`. On this 24 GB Mac, keep `qwen3.8:27b` at **8K** or **16K**.
+OpenAI-compatible calls do not send `num_ctx`. A saved profile with no
+context field loads as **32K**. The model caption shows the size (for
+example `32K`). **Think before answering** is Ollama's `think` field for
+this profile only. New profiles start on, matching `qwen3.5`. A saved
+profile that turned thinking off stays off. A profile with no saved value
+thinks. Off skips the reasoning trace so the context budget stays with
+the definition and the kernel transcript. On can be rejected by a model
+that does not think. OpenAI-compatible profiles do not use this switch.
+The AskForth header records `Context window: N`, and for an Ollama
+profile `Thinking: on` or `Thinking: off`.
 
 ### Ollama (local)
 
@@ -175,8 +187,9 @@ To **fine-tune** a local model for 64Forth style (MLX → Ollama), see repo root
    **`~/Documents/EditForth/AskForth/AskForth-N.fth`**. Later Asks keep that
    file until **New session**. The host writes an F-PC block-comment header
    (`\\` … `{`) with the active **model**, **temperature**, **context window**,
-   checked options, and a **Prompt N:** block (the prompt text and the
-   reference path, if any). The model reply streams into the section after
+   **thinking** (Ollama profiles), checked options, and a **Prompt N:**
+   block (the prompt text and the reference path, if any). The model reply
+   streams into the section after
    `\ --- live ---`. Earlier live text is kept above that marker, each line
    prefixed with `\ `, so INCLUDE loads only the newest section. The host
    wraps that live reply near 80 columns. A line already that short stays.

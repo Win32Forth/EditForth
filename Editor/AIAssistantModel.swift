@@ -1163,6 +1163,9 @@ final class AIAssistantModel: ObservableObject {
         let profile = profiles.first(where: { $0.id == activeProfileID })
             ?? AskForthLLMSettings.activeProfile
         lines.append("Context window: \(profile.contextTokens)")
+        if profile.provider == .ollama {
+            lines.append("Thinking: \(profile.thinking ? "on" : "off")")
+        }
         lines.append("Stack model: on")
         if includeLibraryContext {
             let settings = ForthLibraryRAGSettings.load()

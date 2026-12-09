@@ -788,7 +788,13 @@ private struct AskForthModelsSettingsSheet: View {
                 }
                 .labelsHidden()
                 .pickerStyle(.menu)
-                .help("Ollama options.num_ctx. This is the token budget for the prompt and the reply together. 32K matches qwen2.5-coder:7b and :14b. Use 8K for a model whose card says 256K, or Ollama reserves that whole window. OpenAI-compatible calls do not send this value.")
+                .help("Ollama options.num_ctx. This is the token budget for the prompt and the reply together. 32K matches qwen2.5-coder:7b. 256K matches qwen3.5:4b. On this 24 GB Mac, keep qwen3.8:27b at 8K or 16K. OpenAI-compatible calls do not send this value.")
+            }
+            if profile.provider == .ollama {
+                labeledField("Thinking") {
+                    Toggle("Think before answering", isOn: binding.thinking)
+                        .help("Sent as Ollama's think field for this profile only. New profiles start on, matching qwen3.5. Off skips the reasoning trace so the context budget stays with the definition and the kernel transcript. On can be rejected by a model that does not think. OpenAI-compatible profiles do not use this switch.")
+                }
             }
             if profile.provider == .openAICompatible {
                 labeledField("Base URL") {

@@ -52,6 +52,9 @@ struct AskForthModelProfile: Equatable, Identifiable, Hashable {
     var temperature: Double
     /// Ollama `options.num_ctx`. Total tokens for the prompt and the reply.
     var contextTokens: Int
+    /// Ollama chat `think`. On is the default, matching qwen3.5.
+    /// A saved profile with no value thinks.
+    var thinking: Bool
 
     init(
         id: UUID = UUID(),
@@ -60,7 +63,8 @@ struct AskForthModelProfile: Equatable, Identifiable, Hashable {
         model: String,
         baseURL: String = "",
         temperature: Double = AskForthLLMSettings.defaultTemperature,
-        contextTokens: Int = AskForthLLMSettings.defaultContextTokens
+        contextTokens: Int = AskForthLLMSettings.defaultContextTokens,
+        thinking: Bool = true
     ) {
         self.id = id
         self.name = name
@@ -69,6 +73,7 @@ struct AskForthModelProfile: Equatable, Identifiable, Hashable {
         self.baseURL = baseURL
         self.temperature = AskForthLLMSettings.clampTemperature(temperature)
         self.contextTokens = AskForthLLMSettings.clampContextTokens(contextTokens)
+        self.thinking = thinking
     }
 
     var resolvedBaseURLString: String {
@@ -84,9 +89,10 @@ struct AskForthModelProfile: Equatable, Identifiable, Hashable {
     var caption: String {
         let temp = String(format: "T%.2f", temperature)
         let ctx = AskForthLLMSettings.contextLabel(contextTokens)
+        let think = thinking ? "think" : "no think"
         switch provider {
         case .ollama:
-            return "\(provider.shortLabel) · \(model) · \(temp) · \(ctx)"
+            return "\(provider.shortLabel) · \(model) · \(temp) · \(ctx) · \(think)"
         case .openAICompatible:
             return "\(provider.shortLabel) · \(resolvedBaseURLString) · \(temp) · \(ctx)"
         }
@@ -95,7 +101,7 @@ struct AskForthModelProfile: Equatable, Identifiable, Hashable {
 
 extension AskForthModelProfile: Codable {
     enum CodingKeys: String, CodingKey {
-        case id, name, provider, model, baseURL, temperature, contextTokens
+        case id, name, provider, model, baseURL, temperature, contextTokens, thinking
     }
 
     init(from decoder: Decoder) throws {
@@ -111,6 +117,7 @@ extension AskForthModelProfile: Codable {
         let rawCtx = try c.decodeIfPresent(Int.self, forKey: .contextTokens)
             ?? AskForthLLMSettings.defaultContextTokens
         contextTokens = AskForthLLMSettings.clampContextTokens(rawCtx)
+        thinking = try c.decodeIfPresent(Bool.self, forKey: .thinking) ?? true
     }
 
     func encode(to encoder: Encoder) throws {
@@ -122,6 +129,7 @@ extension AskForthModelProfile: Codable {
         try c.encode(baseURL, forKey: .baseURL)
         try c.encode(temperature, forKey: .temperature)
         try c.encode(contextTokens, forKey: .contextTokens)
+        try c.encode(thinking, forKey: .thinking)
     }
 }
 
@@ -145,8 +153,8 @@ enum AskForthLLMSettings {
     static let temperatureRange: ClosedRange<Double> = 0...2
     /// Matches the 32K window on `qwen2.5-coder:7b` and `:14b`.
     static let defaultContextTokens = 32_768
-    /// Choices Ollama will actually allocate. 256K is omitted; that window thrashes a 24 GB Mac.
-    static let contextChoices = [2_048, 4_096, 8_192, 16_384, 32_768, 65_536]
+    /// Choices Ollama will allocate. 256K matches `qwen3.5:4b`. A 27B profile on a 24 GB Mac should stay at 8K or 16K.
+    static let contextChoices = [2_048, 4_096, 8_192, 16_384, 32_768, 65_536, 262_144]
 
     static func clampTemperature(_ value: Double) -> Double {
         min(max(value, temperatureRange.lowerBound), temperatureRange.upperBound)
@@ -346,7 +354,11 @@ enum AskForthLLMSettings {
         let contextTokens = clampContextTokens(profile.contextTokens)
         switch profile.provider {
         case .ollama:
-            return OllamaClient(temperature: temperature, contextTokens: contextTokens)
+            return OllamaClient(
+                temperature: temperature,
+                contextTokens: contextTokens,
+                thinking: profile.thinking
+            )
         case .openAICompatible:
             let profileID = profile.id
             return OpenAICompatibleClient(

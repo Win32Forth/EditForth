@@ -17,15 +17,19 @@ struct OllamaClient: LLMClient {
     var temperature: Double
     /// Context window (`options.num_ctx`). Stops Ollama from reserving the model's full card window.
     var contextTokens: Int
+    /// Chat `think`. False asks the model to answer without a reasoning trace.
+    var thinking: Bool
 
     init(
         baseURL: URL = URL(string: "http://127.0.0.1:11434")!,
         temperature: Double = AskForthLLMSettings.defaultTemperature,
-        contextTokens: Int = AskForthLLMSettings.defaultContextTokens
+        contextTokens: Int = AskForthLLMSettings.defaultContextTokens,
+        thinking: Bool = true
     ) {
         self.baseURL = baseURL
         self.temperature = AskForthLLMSettings.clampTemperature(temperature)
         self.contextTokens = AskForthLLMSettings.clampContextTokens(contextTokens)
+        self.thinking = thinking
     }
 
     func ping() async -> Bool {
@@ -95,6 +99,7 @@ struct OllamaClient: LLMClient {
         var body: [String: Any] = [
             "model": model,
             "stream": stream,
+            "think": thinking,
             "messages": messages.map { encodeMessage($0) },
             // Avoid short Modelfile / daemon defaults cutting off long Forth answers.
             "options": [
