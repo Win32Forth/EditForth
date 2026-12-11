@@ -4,7 +4,8 @@
 //
 //  Ask-Forth panel state: prompt → local LLM → one AskForth-N.fth session.
 //  Follow-up Asks keep that file. Earlier drafts are line-commented.
-//  Agent Enhance tests the live section, then replaces it.
+//  Agent Enhance tests the live section. A clean run, or the same kernel error, keeps it.
+//  A repeated paragraph in a streaming reply is cut after the first copy.
 //
 
 import Foundation
@@ -19,6 +20,8 @@ final class AIAssistantModel: ObservableObject {
     static let toolAgentKey = "aiAssistantToolAgent"
     static let showAgentTranscriptKey = "aiAssistantShowAgentTranscript"
     static let skillKey = "askForthSkill"
+    /// Shown when a second copy of the same paragraph was dropped.
+    static let repeatedTextStatus = "Repeated text cut. The first copy was kept."
 
     @Published var prompt: String = ""
     /// Latest model segment (current Ask or Fix body) — used by Eval Reply and Agent Fix.
@@ -28,6 +31,10 @@ final class AIAssistantModel: ObservableObject {
     @Published var isBusy = false
     /// In-flight Ask / Enhance / agent Task; cancelled by `stop()`.
     private var activeJob: Task<Void, Never>?
+    /// Set when a repeated block was cut. Later deltas are ignored.
+    /// User Stop does not set this, so that cancel still reports "Stopped."
+    private var repetitionCut = false
+    private var charsSinceRepeatCheck = 0
     /// When true, Ask / Fix retrieve Library .fth excerpts into the prompt.
     @Published var includeLibraryContext: Bool
     /// When true, fetch http(s) URLs found in the Prompt and add page text to the LLM context.
@@ -497,11 +504,24 @@ final class AIAssistantModel: ObservableObject {
 
         sessionStatusPrefix = ""
         let reference = effectiveReferencePath(in: workspace)
-        var parts: [String] = [
-            "The previous Forth answer was evaluated with a headless 64Forth --agent process.",
-            "Fix the Forth so it works on EditForth / 64Forth (ANS-style ITC). Prefer a single ```forth fenced block with the corrected source. Briefly note what you changed.",
-            "Return only the corrected live Forth. The host comments out the previous live section. Do not repeat the session header or earlier drafts."
-        ]
+        let run = AskForthSession.agentRun(from: transcript)
+        var parts: [String]
+        if run.doneOK {
+            parts = [
+                "The previous Forth answer was evaluated with a headless 64Forth --agent process.",
+                "The run finished DONE (ok), and the data stack was not empty.",
+                "Change the live Forth so a finished run leaves the data stack empty, unless the request asked for a leftover value.",
+                "Write one ```forth fence and then stop.",
+                "Return only the corrected live Forth. The host comments out the previous live section. Do not repeat the session header or earlier drafts."
+            ]
+        } else {
+            parts = [
+                "The previous Forth answer was evaluated with a headless 64Forth --agent process.",
+                "The run failed. Fix the Forth from the error printed in the agent transcript. Keep the words that already loaded.",
+                "Write one ```forth fence and then stop. Do not replace the program with a fresh guess.",
+                "Return only the corrected live Forth. The host comments out the previous live section. Do not repeat the session header or earlier drafts."
+            ]
+        }
         if !priorPrompt.isEmpty {
             parts.append("Original request / context:\n\(priorPrompt)")
         }
@@ -516,7 +536,9 @@ final class AIAssistantModel: ObservableObject {
             workspace: workspace,
             system: augmentedSystem(
                 Self.systemPrompt(fileName: fileHint, continuing: true)
-                    + "\nYou are correcting Forth that failed or needs improvement after a real kernel eval."
+                    + "\nYou are correcting Forth after a real 64Forth --agent run."
+                    + " Write one ```forth fence and then stop."
+                    + " Use the error text in the agent transcript. Keep words that already loaded."
                     + " Prefer System/Reference stack effects and Sample idioms when they match."
                     + " Do not claim a fix unless the change is concrete; keep stack comments accurate.",
                 skill: nil
@@ -561,6 +583,8 @@ final class AIAssistantModel: ObservableObject {
         isBusy = true
         status = busyStatus
         reply = ""
+        repetitionCut = false
+        charsSinceRepeatCheck = 0
         sessionSnapshot = nil
         pendingSessionPreface = ""
         pendingReferencePath = nil
@@ -785,8 +809,7 @@ final class AIAssistantModel: ObservableObject {
                         },
                         onDelta: { delta in
                             await MainActor.run {
-                                self.reply += delta
-                                self.writeLiveStreamBody(self.reply, in: workspace, closeParens: false)
+                                self.acceptStreamDelta(delta, in: workspace)
                             }
                         }
                     )
@@ -807,20 +830,28 @@ final class AIAssistantModel: ObservableObject {
                         model: model
                     ) { delta in
                         await MainActor.run {
-                            self.reply += delta
-                            self.writeLiveStreamBody(self.reply, in: workspace, closeParens: false)
+                            self.acceptStreamDelta(delta, in: workspace)
                         }
                     }
                 }
                 await MainActor.run {
-                    if Task.isCancelled {
-                        self.finishInterruptedStream(in: workspace, cancelled: true, error: nil)
+                    let source = text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? self.reply : text
+                    let repeatCut = AskForthSession.cuttingRepeatedBlock(source)
+                    let didCut = repeatCut.didCut || self.repetitionCut
+                    if Task.isCancelled && !didCut {
+                        self.repetitionCut = false
+                        self.finishInterruptedStream(in: workspace, cancelled: true, error: nil, contextNote: contextNote)
                         return
                     }
-                    let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
-                    let body = trimmed.isEmpty
-                        ? self.reply.trimmingCharacters(in: .whitespacesAndNewlines)
-                        : trimmed
+                    let body: String
+                    if repeatCut.didCut {
+                        body = repeatCut.text.trimmingCharacters(in: .whitespacesAndNewlines)
+                    } else if self.repetitionCut {
+                        body = self.reply.trimmingCharacters(in: .whitespacesAndNewlines)
+                    } else {
+                        body = source.trimmingCharacters(in: .whitespacesAndNewlines)
+                    }
+                    self.repetitionCut = false
                     if body.isEmpty {
                         let restored = self.sessionSnapshot != nil
                         self.recoverReplyIfEmpty(in: workspace)
@@ -838,7 +869,8 @@ final class AIAssistantModel: ObservableObject {
                     self.pendingSessionPreface = ""
                     self.isBusy = false
                     let fileNote = self.askOutputFileName.map { " · \($0)" } ?? ""
-                    self.status = self.sessionStatusPrefix + doneStatus + fileNote + contextNote
+                    let lead = didCut ? Self.repeatedTextStatus : doneStatus
+                    self.status = self.sessionStatusPrefix + lead + fileNote + contextNote
                     self.sessionStatusPrefix = ""
                 }
             } catch {
@@ -846,13 +878,37 @@ final class AIAssistantModel: ObservableObject {
                     self.finishInterruptedStream(
                         in: workspace,
                         cancelled: Task.isCancelled || error is CancellationError,
-                        error: error
+                        error: error,
+                        contextNote: contextNote
                     )
                 }
             }
         }
         handle.task = job
         attachJob(job)
+    }
+
+    /// Append one streamed piece. A second copy of the same paragraph cancels
+    /// the job and keeps the reply through the first copy. Later pieces are ignored.
+    /// User Stop leaves `repetitionCut` false, so that path still reports "Stopped."
+    private func acceptStreamDelta(_ delta: String, in workspace: WorkspaceModel) {
+        guard !repetitionCut else { return }
+        guard !delta.isEmpty else { return }
+        reply += delta
+        charsSinceRepeatCheck += delta.count
+        let atBoundary = delta.contains("\n") || delta.contains("\r") || delta.count >= 40
+        if atBoundary || charsSinceRepeatCheck >= 40 {
+            charsSinceRepeatCheck = 0
+            let cut = AskForthSession.cuttingRepeatedBlock(reply)
+            if cut.didCut {
+                reply = cut.text
+                writeLiveStreamBody(reply, in: workspace, closeParens: false)
+                repetitionCut = true
+                activeJob?.cancel()
+                return
+            }
+        }
+        writeLiveStreamBody(reply, in: workspace, closeParens: false)
     }
 
     /// Replace the live section. Long lines wrap near 80 columns.
@@ -889,7 +945,7 @@ final class AIAssistantModel: ObservableObject {
         return tab
     }
 
-    /// Headless eval of the latest live section, then replace that section with the enhanced reply.
+    /// Headless eval of the latest live section. A clean run, or the same kernel error again, keeps that section. Any other result is sent back to the model.
     func evalReplyAndAgentFix(workspace: WorkspaceModel) {
         if detachSessionIfDisplaced(in: workspace) {
             return
@@ -898,6 +954,22 @@ final class AIAssistantModel: ObservableObject {
         let source = ForthAgentRunner.extractForthSource(from: reply)
         runAgent(source: source, workspace: workspace, label: "reply") { [weak self] ok in
             guard let self, ok else { return }
+            let transcript = self.agentTranscript
+            let run = AskForthSession.agentRun(from: transcript)
+            let note = AskForthSession.agentEnhanceNote(from: transcript)
+            if run.cleanFinish {
+                self.recordAgentOutcome(workspace: workspace, note: note)
+                self.status = "Agent OK (exit 0, depth 0). Live section kept."
+                return
+            }
+            if let previous = self.lastFailureSignature(in: workspace),
+               let current = run.failureSignature,
+               previous == current {
+                self.recordAgentOutcome(workspace: workspace, note: note)
+                let detail = run.errorExcerpt.isEmpty ? "status \(run.status ?? "?")" : run.errorExcerpt
+                self.status = "Same agent error again (\(detail)). Live section kept."
+                return
+            }
             self.askFixFromAgent(workspace: workspace)
         }
     }
@@ -949,12 +1021,13 @@ final class AIAssistantModel: ObservableObject {
                         ? "(no transcript, exit \(result.exitCode))"
                         : result.transcript
                     self.isBusy = false
-                    if result.exitCode == 0 {
-                        self.status = "Agent OK (exit 0) — enhancing…"
+                    if let onFinished {
+                        onFinished(true)
+                    } else if result.exitCode == 0 {
+                        self.status = "Agent OK (exit 0)."
                     } else {
-                        self.status = "Agent exit \(result.exitCode) — enhancing…"
+                        self.status = "Agent exit \(result.exitCode)."
                     }
-                    onFinished?(true)
                 }
             } catch {
                 await MainActor.run {
@@ -1114,7 +1187,8 @@ final class AIAssistantModel: ObservableObject {
         if let newPrompt {
             let preface = AskForthSession.modelPreface(
                 entries: parsed.entries,
-                previousLive: parsed.live
+                previousLive: parsed.live,
+                archive: parsed.archive
             )
             pendingSessionPreface = preface.text
             pendingPrefaceClipped = preface.clipped
@@ -1143,6 +1217,37 @@ final class AIAssistantModel: ObservableObject {
         _ = workspace.saveTab(tab)
         status = "Streaming into \(tab.fileURL?.lastPathComponent ?? "AskForth")…"
         return true
+    }
+
+    /// Record an agent result in the session header. The live section stays.
+    private func recordAgentOutcome(workspace: WorkspaceModel, note: String) {
+        guard let tab = resolveAskOutputTab(in: workspace) else {
+            status = "No Ask Forth session file — Ask first."
+            return
+        }
+        let parsed = AskForthSession.parse(tab.text)
+        var entries = parsed.entries
+        entries.append(.note(note))
+        let header = makeSessionHeader(
+            entries: entries,
+            sessionReference: lastReference(in: parsed.entries)
+        )
+        tab.text = AskForthSession.replacingHeader(in: tab.text, header: header)
+        tab.isDirty = true
+        workspace.selectedTabID = tab.id
+        rememberSession(tab)
+        _ = workspace.saveTab(tab)
+    }
+
+    /// The latest failing agent note, when the session has one.
+    private func lastFailureSignature(in workspace: WorkspaceModel) -> String? {
+        guard let tab = resolveAskOutputTab(in: workspace) else { return nil }
+        for entry in AskForthSession.parse(tab.text).entries.reversed() {
+            if case .note(let note) = entry {
+                return AskForthSession.failureSignature(fromNote: note)
+            }
+        }
+        return nil
     }
 
     private func makeSessionHeader(entries: [AskForthSession.Entry], sessionReference: String?) -> String {
@@ -1480,7 +1585,15 @@ final class AIAssistantModel: ObservableObject {
         askStreamBodyStart = nil
     }
 
-    private func finishInterruptedStream(in workspace: WorkspaceModel, cancelled: Bool, error: Error?) {
+    private func finishInterruptedStream(
+        in workspace: WorkspaceModel,
+        cancelled: Bool,
+        error: Error?,
+        contextNote: String = ""
+    ) {
+        let cut = repetitionCut
+        repetitionCut = false
+        charsSinceRepeatCheck = 0
         if reply.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
             recoverReplyIfEmpty(in: workspace)
         } else {
@@ -1489,6 +1602,12 @@ final class AIAssistantModel: ObservableObject {
         askStreamBodyStart = nil
         pendingSessionPreface = ""
         isBusy = false
+        if cut {
+            let fileNote = askOutputFileName.map { " · \($0)" } ?? ""
+            status = sessionStatusPrefix + Self.repeatedTextStatus + fileNote + contextNote
+            sessionStatusPrefix = ""
+            return
+        }
         if cancelled {
             status = "Stopped."
             return
@@ -1506,6 +1625,8 @@ final class AIAssistantModel: ObservableObject {
             "Never invent ANS or 64Forth word names, stack effects, or APIs. If you are unsure, say so and suggest looking in System/Reference or forth-standard.org.",
             "Stack comments must match real argument order (e.g. c-addr u for strings, not a single invented string cell).",
             ForthStackEffect.promptRule,
+            "One job per word, named as a verb, with the stack comment right after the name. Do not hold a tower of values across a long word; lasting state is a VARIABLE. Locals are {: name :}. Every IF and ELSE ends with THEN. DO is ( limit start -- ): 5 0 DO counts 0 through 4, and 0 n DO runs once. ?DO skips when start and limit are equal. A word calls itself with RECURSE. UNLOOP only drops the loop parameters; do not use it with locals.",
+            "When you write Forth, put it in one ```forth fence and then stop. Do not add a second program or another fence. If an agent transcript repeats an error already reported, name that error and stop.",
             "Line comments use one backslash and run to the end of the line. Never start a word with \\\\, \\S, or \\\\S. Those swallow or stop the rest of an INCLUDE. Close every ( comment with ). Do not wrap Forth to a fixed column width.",
             "Be concise."
         ]

@@ -35,22 +35,35 @@ enum AskForthSkill: String, CaseIterable, Identifiable {
             return """
             Explain the Forth in the request. Do not write a new program.
             Name each word, give its stack effect ( before -- after ), and say what it does in a few lines.
-            Copy a stack comment marked copy. If a comment is marked not inferred, say so.
+            Copy a stack comment marked copy. If a comment is marked not inferred, say so. Do not invent a different comment.
             When Library context is present, use it. If a word is not in that context, say so.
+            Flag a tower of stack values, an IF without THEN, a counted loop with limit and start reversed, a word that calls its own name instead of RECURSE, and UNLOOP used with locals.
+            DO is ( limit start -- ). 5 0 DO counts 0 through 4. 0 n DO runs once.
             A short example belongs in a line comment, not as a new definition to INCLUDE.
             """
         case .word:
             return """
-            Write one loadable Forth definition for the request.
-            Prefer a single colon definition with a stack comment.
+            Write loadable Forth for the request.
+            Prefer small words. Each word does one job and is named as a verb.
+            Put ( before -- after ) right after the name, before the body.
+            When a Stack model block is present, copy a comment marked copy. A line marked not inferred stays not inferred. Do not invent a different comment.
+            Do not hold a tower of values across a long word. Lasting state is a VARIABLE. Locals are {: name :}.
             Cells are 64-bit. Prefer CREATE / ALLOT for a buffer.
-            Put the definition in one ```forth fence. Keep prose short and outside the fence.
+            Every IF and ELSE ends with THEN. A semicolon does not close IF.
+            DO is ( limit start -- ). 5 0 DO counts 0 through 4. 0 n DO runs once. ?DO skips when start and limit are equal.
+            A word calls itself with RECURSE. Its own name is not available until the semicolon.
+            UNLOOP only drops the loop parameters. Do not use it with locals.
+            Strings are S" ( c-addr u ) or ." text". A bare quote is not a string.
+            Put the definitions in one ```forth fence. Keep prose short and outside the fence.
             Match System/Reference and Sample when they were provided.
             """
         case .review:
             return """
             Review the reference file. Do not rewrite it and do not emit a replacement program.
             Comment on stack effects, undefined words, and control flow.
+            Copy a stack comment marked copy. If a comment is marked not inferred, say so. Do not invent a different comment.
+            Flag a tower of stack values, an IF without THEN, a counted loop with limit and start reversed, a self-call by name instead of RECURSE, and UNLOOP used with locals.
+            DO is ( limit start -- ). 5 0 DO counts 0 through 4. 0 n DO runs once. ?DO skips when start and limit are equal.
             Cite path:line when a line number is available.
             Put the notes in the Ask Forth reply as line comments.
             """
@@ -58,6 +71,11 @@ enum AskForthSkill: String, CaseIterable, Identifiable {
             return """
             Port the request to EditForth / 64Forth (ANS-style ITC, 64-bit cells).
             Prefer high-level Forth. Prefer CREATE / ALLOT unless the request asks for ALLOCATE.
+            Prefer small words. Each word does one job and is named as a verb.
+            Put ( before -- after ) right after the name. Copy a Stack model comment marked copy. A line marked not inferred stays not inferred.
+            Do not hold a tower of values across a long word. Lasting state is a VARIABLE. Locals are {: name :}.
+            Every IF and ELSE ends with THEN. DO is ( limit start -- ). 5 0 DO counts 0 through 4. 0 n DO runs once.
+            A word calls itself with RECURSE. UNLOOP only drops the loop parameters. Do not use it with locals.
             After boot the search order is FORTH FORTH.
             Name any word you could not map. Do not invent a word name to fill the gap.
             Return loadable Forth in a ```forth fence.
@@ -114,8 +132,16 @@ enum AskForthSession {
     - Prefer CREATE / ALLOT for buffers.
     - Do not use ALLOCATE unless the request asks for it.
     - After boot the search order is FORTH FORTH.
-    - Put loadable Forth in a ```forth fence.
+    - Put loadable Forth in one ```forth fence and then stop. If the same kernel error comes back, report that error and stop.
     - Never write the reference file. The reply belongs in the Ask Forth session.
+    - One job per word. Name it as a verb. Put ( before -- after ) right after the name.
+    - When a Stack model block is present, copy a comment marked copy. A line marked not inferred stays not inferred.
+    - Do not hold a tower of values across a long word. Lasting state is a VARIABLE. Locals are {: name :}.
+    - Every IF and ELSE ends with THEN. A semicolon does not close IF.
+    - DO is ( limit start -- ). 5 0 DO counts 0 through 4. 0 n DO runs once. ?DO skips when start and limit are equal.
+    - A word calls itself with RECURSE. Its own name is not available until the semicolon.
+    - UNLOOP only drops the loop parameters. Do not use it with locals.
+    - Strings are S" ( c-addr u ) or ." text". A bare quote is not a string.
     """
 
     enum Entry: Equatable {
@@ -445,7 +471,26 @@ enum AskForthSession {
         return finish()
     }
 
-    static func agentEnhanceNote(from transcript: String) -> String {
+    /// One headless `--agent` transcript. `cleanFinish` is `DONE (ok)` with an empty data stack.
+    struct AgentRun: Equatable {
+        var status: String?
+        var depth: String?
+        var doneOK: Bool
+        var errorExcerpt: String
+
+        var cleanFinish: Bool {
+            doneOK && status == "0" && depth == "0"
+        }
+
+        /// Non-zero status plus the same error text. A clean run has none.
+        var failureSignature: String? {
+            guard let status, status != "0", !doneOK else { return nil }
+            let excerpt = errorExcerpt.lowercased()
+            return excerpt.isEmpty ? status : "\(status)|\(excerpt)"
+        }
+    }
+
+    static func agentRun(from transcript: String) -> AgentRun {
         var status: String?
         var depth: String?
         var search = transcript[...]
@@ -464,8 +509,33 @@ enum AskForthSession {
             }
             search = after
         }
-        if let status, let depth {
-            return "\\ Agent enhance: status=\(status) depth=\(depth)"
+        let doneOK = transcript.contains("[64Forth agent] DONE (ok)")
+            && !transcript.contains("[64Forth agent] DONE (failed)")
+        let excerpt = sanitizeHeader(oneLine(errorLines(in: transcript).joined(separator: " | "), limit: 180))
+        return AgentRun(status: status, depth: depth, doneOK: doneOK, errorExcerpt: excerpt)
+    }
+
+    /// Signature stored on a session note. Nil when that note is a clean or unknown run.
+    static func failureSignature(fromNote note: String) -> String? {
+        let text = note.trimmingCharacters(in: .whitespaces)
+        guard let range = text.range(of: "status=") else { return nil }
+        let num = text[range.upperBound...].prefix(while: { $0 == "-" || $0.isNumber })
+        guard !num.isEmpty, num != "0" else { return nil }
+        var excerpt = ""
+        if let err = text.range(of: "error=") {
+            excerpt = text[err.upperBound...].trimmingCharacters(in: .whitespaces).lowercased()
+        }
+        return excerpt.isEmpty ? String(num) : "\(num)|\(excerpt)"
+    }
+
+    static func agentEnhanceNote(from transcript: String) -> String {
+        let run = agentRun(from: transcript)
+        if let status = run.status, let depth = run.depth {
+            var note = "\\ Agent enhance: status=\(status) depth=\(depth)"
+            if status != "0", !run.errorExcerpt.isEmpty {
+                note += " error=\(run.errorExcerpt)"
+            }
+            return note
         }
         if transcript.contains("DONE (failed)") {
             return "\\ Agent enhance: status=failed"
@@ -476,10 +546,30 @@ enum AskForthSession {
         return "\\ Agent enhance: status=unknown"
     }
 
+    /// Lines that name a kernel failure. Agent banners and ordinary program output stay out.
+    private static func errorLines(in transcript: String) -> [String] {
+        var lines: [String] = []
+        for raw in transcript.split(separator: "\n", omittingEmptySubsequences: false) {
+            let line = raw.trimmingCharacters(in: .whitespaces)
+            if line.isEmpty || line.hasPrefix("[64Forth agent]") { continue }
+            let folded = line.lowercased()
+            let interesting = folded.contains("undefined:")
+                || folded.contains("error")
+                || folded.contains("throw")
+                || folded.contains("abort")
+                || folded.contains("memory access")
+            if !interesting { continue }
+            lines.append(line)
+            if lines.count == 4 { break }
+        }
+        return lines
+    }
+
     /// Earlier prompts and the previous live section, for a follow-up Ask.
     /// The newest prompts stay verbatim. Older prompts become one line.
     /// A long live section keeps its end, which is the Forth just written.
-    static func modelPreface(entries: [Entry], previousLive: String) -> AskForthPreface {
+    /// A clipped follow-up also gets a checkpoint of what that cut removed.
+    static func modelPreface(entries: [Entry], previousLive: String, archive: String = "") -> AskForthPreface {
         var clipped = false
         var parts: [String] = [
             "This continues an Ask Forth session. Reply with only the new live Forth for the new request. Do not repeat the header, earlier prompts, or earlier drafts. The host comments out the previous live section; your reply is the only Forth INCLUDE loads."
@@ -489,6 +579,7 @@ enum AskForthSession {
             guard case .prompt(let text, let reference) = entry else { continue }
             prompts.append((prompts.count + 1, text, reference))
         }
+        var omittedBits: [String] = []
         if !prompts.isEmpty {
             let olderCount = max(0, prompts.count - recentPromptCount)
             let older = prompts.prefix(olderCount)
@@ -498,6 +589,13 @@ enum AskForthSession {
                 var lines = "Earlier prompts (one line each):\n"
                 for item in older {
                     lines += "\(item.index). \(oneLine(item.text, limit: promptLineLimit))\n"
+                    let flat = item.text.split(whereSeparator: \.isWhitespace).joined(separator: " ")
+                    if flat.count > promptLineLimit {
+                        let rest = oneLine(String(flat.dropFirst(promptLineLimit)), limit: 240)
+                        if !rest.isEmpty {
+                            omittedBits.append("Prompt \(item.index) continued: \(rest)")
+                        }
+                    }
                 }
                 parts.append(lines.trimmingCharacters(in: .newlines))
             }
@@ -509,18 +607,143 @@ enum AskForthSession {
                     promptBlock += "[reference: \(reference)] "
                 }
                 let body = clipTail(item.text, cap: promptBodyCap, note: "[earlier prompt text omitted — showing the end]\n")
-                if body.clipped { clipped = true }
+                if body.clipped {
+                    clipped = true
+                    let headCount = max(0, item.text.count - promptBodyCap)
+                    let began = oneLine(String(item.text.prefix(headCount)), limit: 240)
+                    if !began.isEmpty {
+                        omittedBits.append("Prompt \(item.index) began: \(began)")
+                    }
+                }
                 promptBlock += body.text
             }
             parts.append("Earlier prompts:\n" + promptBlock)
         }
         let live = trimBoundingNewlines(previousLive)
+        var droppedLiveHead = ""
+        var keptLive = ""
         if !live.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
-            let body = clipTail(live, cap: contextCap, note: "[earlier live Forth omitted — showing the end]\n")
-            if body.clipped { clipped = true }
-            parts.append("Previous live Forth:\n" + body.text)
+            if live.count > contextCap {
+                clipped = true
+                droppedLiveHead = String(live.prefix(live.count - contextCap))
+                keptLive = String(live.suffix(contextCap))
+                parts.append("Previous live Forth:\n[earlier live Forth omitted — showing the end]\n" + keptLive)
+            } else {
+                keptLive = live
+                parts.append("Previous live Forth:\n" + live)
+            }
+        }
+        if clipped {
+            let checkpoint = sessionCheckpoint(
+                entries: entries,
+                omittedBits: omittedBits,
+                droppedLiveHead: droppedLiveHead,
+                keptLive: keptLive,
+                archive: archive
+            )
+            parts.insert(checkpoint, at: 1)
         }
         return AskForthPreface(text: parts.joined(separator: "\n\n"), clipped: clipped)
+    }
+
+    /// Facts from the text a follow-up no longer sends in full.
+    private static func sessionCheckpoint(
+        entries: [Entry],
+        omittedBits: [String],
+        droppedLiveHead: String,
+        keptLive: String,
+        archive: String
+    ) -> String {
+        var objective = "(none)"
+        for entry in entries {
+            guard case .prompt(let text, _) = entry else { continue }
+            let line = oneLine(text, limit: 400)
+            if !line.isEmpty { objective = line }
+            break
+        }
+        let requirements = omittedBits.isEmpty
+            ? "(none)"
+            : omittedBits.prefix(4).map { "- \($0)" }.joined(separator: "\n")
+        let decisions = colonSummaries(in: droppedLiveHead, limit: 8)
+        let decisionText = decisions.isEmpty ? "(none)" : decisions.map { "- \($0)" }.joined(separator: "\n")
+        let keptNames = Set(colonNames(in: keptLive))
+        var completed: [String] = []
+        for name in colonNames(in: uncommentArchive(archive)) where !keptNames.contains(name) {
+            completed.append(name)
+            if completed.count == 8 { break }
+        }
+        let completedText = completed.isEmpty ? "(none)" : completed.map { "- \($0)" }.joined(separator: "\n")
+        var blocked: [String] = []
+        var errors: [String] = []
+        for entry in entries {
+            guard case .note(let note) = entry else { continue }
+            guard failureSignature(fromNote: note) != nil else { continue }
+            blocked.append(oneLine(note, limit: 200))
+            if let err = note.range(of: "error=") {
+                let excerpt = note[err.upperBound...].trimmingCharacters(in: .whitespaces)
+                if !excerpt.isEmpty { errors.append(String(excerpt)) }
+            }
+            if blocked.count == 4 { break }
+        }
+        let blockedText = blocked.isEmpty ? "(none)" : blocked.map { "- \($0)" }.joined(separator: "\n")
+        let errorText = errors.isEmpty ? "(none)" : errors.map { "- \($0)" }.joined(separator: "\n")
+        return """
+        Session checkpoint (earlier context was clipped; keep these facts):
+        ## Objective
+        - \(objective)
+        ## Requirements
+        \(requirements)
+        ## Decisions
+        \(decisionText)
+        ## Work State
+        ### Completed
+        \(completedText)
+        ### Blocked
+        \(blockedText)
+        ## Next Move
+        - Answer the new request that follows this preface.
+        ## Important Context
+        \(errorText)
+        """
+    }
+
+    private static func uncommentArchive(_ archive: String) -> String {
+        splitDrafts(archive).map { uncommentDraft($0) }.joined(separator: "\n")
+    }
+
+    private static func colonSummaries(in text: String, limit: Int) -> [String] {
+        var found: [String] = []
+        for line in splitLines(text) {
+            let code = codeBody(line)
+            guard code.hasPrefix(": ") else { continue }
+            let summary = code.count > 120 ? String(code.prefix(120)) + "…" : code
+            found.append(summary)
+            if found.count == limit { break }
+        }
+        return found
+    }
+
+    private static func colonNames(in text: String) -> [String] {
+        var names: [String] = []
+        for line in splitLines(text) {
+            let code = codeBody(line)
+            guard code.hasPrefix(": ") else { continue }
+            let name = code.dropFirst(2).prefix(while: { !$0.isWhitespace })
+            if name.isEmpty { continue }
+            let word = String(name)
+            if word == "NONAME" || names.contains(word) { continue }
+            names.append(word)
+        }
+        return names
+    }
+
+    private static func codeBody(_ line: String) -> String {
+        var code = line.trimmingCharacters(in: .whitespaces)
+        if code == "\\" { return "" }
+        if code.hasPrefix("\\ ") {
+            code = String(code.dropFirst(2)).trimmingCharacters(in: .whitespaces)
+        }
+        return code
     }
 
     /// Caret window from the reference file. The whole file is not sent.
@@ -598,6 +821,19 @@ enum AskForthSession {
         }
         let headerText = header.joined(separator: "\n") + "\n"
         return renderPrefix(header: headerText, archive: archive) + body
+    }
+
+    /// Replace the header through the `{` closer. The archive and live section stay.
+    static func replacingHeader(in text: String, header: String) -> String {
+        let lines = splitLines(normalizeNewlines(text))
+        guard let index = lines.firstIndex(where: { $0.trimmingCharacters(in: .whitespaces) == "{" }) else {
+            return header.hasSuffix("\n") ? header : header + "\n"
+        }
+        let body = lines[lines.index(after: index)...].joined(separator: "\n")
+        var headerText = normalizeNewlines(header)
+        if !headerText.hasSuffix("\n") { headerText += "\n" }
+        if body.isEmpty { return headerText }
+        return headerText + body
     }
 
     /// Case-insensitive line search. Hits include a few neighboring lines.
@@ -927,6 +1163,241 @@ enum AskForthSession {
         return text + " )"
     }
 
+    /// Drop a second adjacent copy of the same block (about a paragraph, at least
+    /// `minimum` characters). A still-growing prefix of that copy is left alone.
+    /// Short repeats such as `DUP DUP` stay. The kept text ends at the first copy.
+    static func cuttingRepeatedBlock(_ text: String, minimum: Int = 80) -> (text: String, didCut: Bool) {
+        guard minimum > 0, text.count >= minimum * 2 else { return (text, false) }
+        var current = normalizeNewlines(text)
+        var didCut = false
+        for _ in 0..<6 {
+            guard let offset = adjacentRepeatOffset(in: current, minimum: minimum),
+                  offset > 0,
+                  let end = current.index(current.startIndex, offsetBy: offset, limitedBy: current.endIndex),
+                  end < current.endIndex else { break }
+            let kept = trimTrailingWhitespace(String(current[..<end]))
+            if kept.isEmpty || kept.count >= trimTrailingWhitespace(current).count { break }
+            current = kept
+            didCut = true
+        }
+        guard didCut else { return (text, false) }
+        return (current, true)
+    }
+
+    private struct IndexedLine {
+        var offset: Int
+        var text: String
+        var collapsed: String
+    }
+
+    private static func adjacentRepeatOffset(in text: String, minimum: Int) -> Int? {
+        let lines = indexedLines(text)
+        var best: Int?
+        func consider(_ offset: Int?) {
+            guard let offset, offset >= minimum else { return }
+            if best == nil || offset < best! { best = offset }
+        }
+        consider(paragraphRepeatOffset(lines: lines, minimum: minimum))
+        consider(lineBlockRepeatOffset(lines: lines, minimum: minimum))
+        for line in lines where line.text.count >= minimum * 2 {
+            consider(sameLineRepeatOffset(line, minimum: minimum))
+        }
+        return best
+    }
+
+    /// Blank-line paragraphs. Comparison collapses whitespace, so a wrapped
+    /// copy still matches the first one.
+    private static func paragraphRepeatOffset(lines: [IndexedLine], minimum: Int) -> Int? {
+        struct Para {
+            var offset: Int
+            var collapsed: String
+        }
+        var paras: [Para] = []
+        var start: Int?
+        var parts: [String] = []
+        func flush() {
+            defer {
+                start = nil
+                parts = []
+            }
+            guard let start else { return }
+            let collapsed = collapseWhitespace(parts.joined(separator: " "))
+            if !collapsed.isEmpty {
+                paras.append(Para(offset: start, collapsed: collapsed))
+            }
+        }
+        for line in lines {
+            if line.collapsed.isEmpty {
+                flush()
+            } else {
+                if start == nil { start = line.offset }
+                parts.append(line.text)
+            }
+        }
+        flush()
+        guard paras.count >= 2 else { return nil }
+        for i in 0..<(paras.count - 1) {
+            let item = paras[i]
+            if item.collapsed.count >= minimum && item.collapsed == paras[i + 1].collapsed {
+                return paras[i + 1].offset
+            }
+        }
+        return nil
+    }
+
+    /// Adjacent line groups with no blank line between the copies.
+    /// The largest group at the earliest boundary wins, so one long line of a
+    /// bigger repeated block is not treated as the whole copy.
+    private static func lineBlockRepeatOffset(lines: [IndexedLine], minimum: Int) -> Int? {
+        let n = lines.count
+        guard n >= 2 else { return nil }
+        for boundary in 1..<n {
+            let maxBlock = min(boundary, n - boundary)
+            var size = maxBlock
+            while size >= 1 {
+                var matches = true
+                var count = 0
+                for k in 0..<size {
+                    let left = lines[boundary - size + k].collapsed
+                    if left != lines[boundary + k].collapsed {
+                        matches = false
+                        break
+                    }
+                    count += left.count
+                }
+                if matches && count >= minimum {
+                    return lines[boundary].offset
+                }
+                size -= 1
+            }
+        }
+        return nil
+    }
+
+    private static func sameLineRepeatOffset(_ line: IndexedLine, minimum: Int) -> Int? {
+        let chars = Array(line.text)
+        guard let local = shiftRepeat(chars, minimum: minimum) else { return nil }
+        return line.offset + local
+    }
+
+    /// Back-to-back copy, or the same text with only whitespace between the copies.
+    private static func shiftRepeat(_ chars: [Character], minimum: Int) -> Int? {
+        let n = chars.count
+        guard n >= minimum * 2 else { return nil }
+        if n.isMultiple(of: 2) {
+            let half = n / 2
+            if half >= minimum && chars[0..<half] == chars[half..<n] {
+                return half
+            }
+        }
+        var index = 0
+        while index < n {
+            guard chars[index].isWhitespace else {
+                index += 1
+                continue
+            }
+            let gap = index
+            var end = index
+            while end < n && chars[end].isWhitespace { end += 1 }
+            let side = gap
+            if side == n - end && side >= minimum && chars[0..<gap] == chars[end..<n] {
+                return gap
+            }
+            index = end
+        }
+        return shiftScan(chars, minimum: minimum)
+    }
+
+    private static func shiftScan(_ chars: [Character], minimum: Int) -> Int? {
+        let n = chars.count
+        let maxShift = min(n - minimum, 2_000)
+        guard maxShift >= minimum else { return nil }
+        var best: Int?
+        var comparisons = 0
+        var shift = minimum
+        while shift <= maxShift {
+            var run = 0
+            var index = 0
+            let limit = n - shift
+            while index < limit {
+                comparisons += 1
+                if comparisons > 250_000 { return best }
+                if chars[index] == chars[index + shift] {
+                    run += 1
+                    if run >= minimum {
+                        let matchStart = index - run + 1
+                        let gapStart = matchStart + run
+                        let secondStart = matchStart + shift
+                        if gapStart <= secondStart && whitespaceOnly(chars, from: gapStart, to: secondStart) {
+                            if best == nil || gapStart < best! { best = gapStart }
+                            break
+                        }
+                    }
+                } else {
+                    run = 0
+                }
+                index += 1
+            }
+            if let best, best <= minimum { return best }
+            shift += 1
+        }
+        return best
+    }
+
+    private static func whitespaceOnly(_ chars: [Character], from: Int, to: Int) -> Bool {
+        guard from >= 0, to <= chars.count, from <= to else { return false }
+        if from == to { return true }
+        for index in from..<to where !chars[index].isWhitespace {
+            return false
+        }
+        return true
+    }
+
+    private static func indexedLines(_ text: String) -> [IndexedLine] {
+        var lines: [IndexedLine] = []
+        var offset = 0
+        var lineStart = 0
+        var buffer = ""
+        for char in text {
+            if char == "\n" {
+                lines.append(IndexedLine(offset: lineStart, text: buffer, collapsed: collapseWhitespace(buffer)))
+                offset += 1
+                lineStart = offset
+                buffer = ""
+            } else {
+                buffer.append(char)
+                offset += 1
+            }
+        }
+        if !text.isEmpty {
+            lines.append(IndexedLine(offset: lineStart, text: buffer, collapsed: collapseWhitespace(buffer)))
+        }
+        return lines
+    }
+
+    private static func collapseWhitespace(_ text: String) -> String {
+        var out = ""
+        var pendingSpace = false
+        for char in text {
+            if char.isWhitespace {
+                pendingSpace = true
+            } else {
+                if pendingSpace && !out.isEmpty { out.append(" ") }
+                pendingSpace = false
+                out.append(char)
+            }
+        }
+        return out
+    }
+
+    private static func trimTrailingWhitespace(_ text: String) -> String {
+        var trimmed = text
+        while let last = trimmed.last, last.isWhitespace {
+            trimmed.removeLast()
+        }
+        return trimmed
+    }
+
     private static func normalizeNewlines(_ text: String) -> String {
         text.replacingOccurrences(of: "\r\n", with: "\n").replacingOccurrences(of: "\r", with: "\n")
     }
@@ -1126,6 +1597,77 @@ enum AskForthSessionTestMain {
         check("older prompt is one line", longPreface.text.contains("Earlier prompts (one line each):"), longPreface.text)
         check("older prompt not full", !longPreface.text.contains(oldPrompt), "old prompt leaked")
         check("recent prompt kept", longPreface.text.contains("4. fourth"))
+        check("clipped preface has checkpoint", longPreface.text.contains("## Objective") && longPreface.text.contains("OLDPROMPT"))
+
+        let cleanRun = AskForthSession.agentRun(from: """
+        [64Forth agent] status=0 depth=0
+        [64Forth agent] DONE (ok)
+        """)
+        check("clean finish", cleanRun.cleanFinish)
+        check("clean note has no error", AskForthSession.agentEnhanceNote(from: """
+        [64Forth agent] status=0 depth=0
+        [64Forth agent] DONE (ok)
+        """) == "\\ Agent enhance: status=0 depth=0")
+        let depthLeft = AskForthSession.agentRun(from: """
+        [64Forth agent] status=0 depth=2
+        [64Forth agent] DONE (ok)
+        """)
+        check("depth left is not clean", !depthLeft.cleanFinish && depthLeft.failureSignature == nil)
+        let failedRun = """
+        undefined: 2+
+        [64Forth agent] status=-13 depth=0
+        [64Forth agent] DONE (failed)
+        """
+        let failedRunResult = AskForthSession.agentRun(from: failedRun)
+        check("failed not clean", !failedRunResult.cleanFinish)
+        check("failed signature", failedRunResult.failureSignature == "-13|undefined: 2+", failedRunResult.failureSignature ?? "")
+        let failedNote = AskForthSession.agentEnhanceNote(from: failedRun)
+        check("note keeps error", failedNote.contains("error=undefined: 2+"), failedNote)
+        check("note signature matches", AskForthSession.failureSignature(fromNote: failedNote) == failedRunResult.failureSignature)
+        let otherFail = AskForthSession.agentRun(from: """
+        undefined: FOO
+        [64Forth agent] status=-13 depth=0
+        [64Forth agent] DONE (failed)
+        """)
+        check("different error", otherFail.failureSignature != failedRunResult.failureSignature)
+
+        let droppedHead = ": DROPPED ( n -- n ) 1+ ;\n"
+        let clippedLive = droppedHead + String(repeating: "A", count: AskForthSession.contextCap) + "TAIL"
+        let checkpointPreface = AskForthSession.modelPreface(
+            entries: [
+                .prompt(text: "make a counter that stays in a variable", reference: nil),
+                .prompt(text: "second", reference: nil),
+                .prompt(text: "third", reference: nil),
+                .prompt(text: "fourth", reference: nil),
+                .note("\\ Agent enhance: status=-13 depth=0 error=undefined: 2+"),
+            ],
+            previousLive: clippedLive,
+            archive: AskForthSession.archiveLive(": OLDWORD  1 ;")
+        )
+        check("checkpoint clipped", checkpointPreface.clipped)
+        check("checkpoint objective", checkpointPreface.text.contains("make a counter that stays in a variable"))
+        check("checkpoint dropped def", checkpointPreface.text.contains("DROPPED"))
+        check("checkpoint earlier word", checkpointPreface.text.contains("OLDWORD"))
+        check("checkpoint exact error", checkpointPreface.text.contains("undefined: 2+"))
+        check("checkpoint keeps tail", checkpointPreface.text.contains("TAIL"))
+        check("short preface has no checkpoint", !preface.text.contains("## Objective"))
+
+        let replaced = AskForthSession.replacingHeader(
+            in: file1,
+            header: AskForthSession.renderHeader(
+                model: "gemma",
+                temperature: "0.30",
+                settingLines: [],
+                sessionReference: nil,
+                entries: doc1.entries + [.note("\\ Agent enhance: status=0 depth=0")]
+            )
+        )
+        let replacedDoc = AskForthSession.parse(replaced)
+        check("header note added", replacedDoc.entries.contains {
+            if case .note(let note) = $0 { return note.contains("depth=0") }
+            return false
+        })
+        check("header replace keeps live", replacedDoc.live == ": ONE  1 ;", replacedDoc.live)
 
         let missing = AskForthSession.referenceExcerpt(
             path: "/tmp/missing.fth",
@@ -1198,6 +1740,68 @@ enum AskForthSessionTestMain {
         check("slash boundary", porting.skill == nil)
         let label = AskForthSession.sessionMenuLabel(text: file1, filename: "AskForth-1.fth")
         check("menu label", label.contains("AskForth-1.fth") && label.contains("use (brace)"), label)
+        check(
+            "word copies stack comment",
+            AskForthSkill.word.builtin.contains("not inferred")
+                && AskForthSkill.word.builtin.contains("RECURSE")
+                && AskForthSkill.word.builtin.contains("{: name :}")
+                && !AskForthSkill.word.builtin.contains("{ a b }")
+        )
+        check(
+            "instructions craft",
+            AskForthSession.defaultInstructions.contains("0 n DO runs once")
+                && AskForthSession.defaultInstructions.contains("not inferred")
+                && AskForthSession.defaultInstructions.contains("fence and then stop")
+                && !AskForthSession.defaultInstructions.contains("{ a b }")
+        )
+
+        let dupLine = ": STEP ( n -- n ) DUP DUP 1+ ;"
+        let dupCut = AskForthSession.cuttingRepeatedBlock(dupLine)
+        check("short dup stays", !dupCut.didCut && dupCut.text == dupLine, dupCut.text)
+
+        let head = "The SCAN word uses a local n but does not declare it using (LOCAL)."
+        let tail = "According to Reference/Forth-2012-locals.txt, locals must be declared with source syntax."
+        let loopBlock = head + " " + tail
+        check("loop block is long", loopBlock.count >= 80, "\(loopBlock.count)")
+        let growing = loopBlock + "\n\n" + String(loopBlock.prefix(40))
+        let growingCut = AskForthSession.cuttingRepeatedBlock(growing)
+        check("prefix of a copy stays", !growingCut.didCut && growingCut.text == growing, growingCut.text)
+        let sameLine = AskForthSession.cuttingRepeatedBlock(loopBlock + loopBlock)
+        check("same line cut", sameLine.didCut && sameLine.text == loopBlock, sameLine.text)
+        let spaced = AskForthSession.cuttingRepeatedBlock(loopBlock + " " + loopBlock)
+        check("space separated cut", spaced.didCut && spaced.text == loopBlock, spaced.text)
+        let lined = AskForthSession.cuttingRepeatedBlock(loopBlock + "\n" + loopBlock)
+        check("newline cut", lined.didCut && lined.text == loopBlock, lined.text)
+        let tailed = AskForthSession.cuttingRepeatedBlock(loopBlock + loopBlock + " tail")
+        check("drops the loop tail", tailed.didCut && tailed.text == loopBlock, tailed.text)
+        let four = AskForthSession.cuttingRepeatedBlock(String(repeating: loopBlock, count: 4))
+        check("four copies become one", four.didCut && four.text == loopBlock, "count \(four.text.count)")
+        let wrappedCut = AskForthSession.cuttingRepeatedBlock(loopBlock + "\n\n" + head + "\n" + tail)
+        check("collapsed paragraphs match", wrappedCut.didCut && wrappedCut.text == loopBlock, wrappedCut.text)
+
+        let note1 = "; / demo-review.fth:4\nThe DO loop in SUM-UP uses 0 5 DO, so limit and start are reversed."
+        let note2 = "; / demo-review.fth:11\nThe IF in STEP is missing a THEN. Every IF and ELSE must end with THEN."
+        let note3 = "; / demo-review.fth:16\nThe word WALK calls itself by name instead of using RECURSE."
+        let note4 = "; / demo-review.fth:21\nThe UNLOOP in SCAN is used with a local. UNLOOP only drops the loop parameters."
+        let loopPara = """
+        ; / demo-review.fth:21
+        The SCAN word uses a local n but does not declare it using (LOCAL).
+        According to Reference/Forth-2012-locals.txt:41, locals must be declared using
+        (LOCAL) messages during compilation.
+        """
+        let review = [note1, note2, note3, note4, loopPara, loopPara, String(loopPara.prefix(24))].joined(separator: "\n\n")
+        let reviewCut = AskForthSession.cuttingRepeatedBlock(review)
+        let localCount = reviewCut.text.components(separatedBy: "(LOCAL)").count - 1
+        check("review repeat cut", reviewCut.didCut, reviewCut.text)
+        check(
+            "keeps the four notes",
+            reviewCut.text.contains("SUM-UP")
+                && reviewCut.text.contains("missing a THEN")
+                && reviewCut.text.contains("RECURSE")
+                && reviewCut.text.contains("drops the loop"),
+            reviewCut.text
+        )
+        check("keeps one local note", localCount == 2, "count \(localCount)")
 
         if failed != 0 {
             print("\(failed) failed")

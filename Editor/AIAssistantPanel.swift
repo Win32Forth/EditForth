@@ -435,7 +435,7 @@ struct AIAssistantPanel: View {
 
                         Explain names each word in the request, gives its stack effect ( before -- after ), and says what it does. A short example stays in a line comment.
 
-                        Word writes one loadable colon definition, with a stack comment, in a ```forth fence. Cells are 64-bit. A buffer uses CREATE / ALLOT.
+                        Word writes small loadable colon definitions. Each word does one job, is named as a verb, and has a stack comment right after the name. A Stack model comment marked copy is copied. A line marked not inferred stays not inferred. Cells are 64-bit. A buffer uses CREATE / ALLOT. Locals are {: name :}.
 
                         Review comments on the reference file: stack effects, undefined words, and control flow. The notes stay in the Ask Forth reply, with path:line when a line number is available.
 

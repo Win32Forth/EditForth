@@ -162,7 +162,9 @@ To **fine-tune** a local model for 64Forth style (MLX → Ollama), see repo root
 2a. While **Ask** or **Agent Enhance Reply** is running, click **Stop** (or
     press Escape) to cancel EditForth’s in-flight request. Status shows
     **Stopped.** If a local server keeps generating on its own, unload the
-    model or stop that server separately.  
+    model or stop that server separately. If the same paragraph is repeated
+    back to back, Ask Forth stops on its own, keeps the first copy, and sets
+    the status to **Repeated text cut. The first copy was kept.**
 3. Optionally leave **Include Library context** on (default folder
    **`~/Documents/EditForth/Library/Sample`**; **Library…** to change).  
 4. Optionally leave **Fetch URLs in Prompt** on. If the Prompt contains
@@ -212,7 +214,8 @@ To **fine-tune** a local model for 64Forth style (MLX → Ollama), see repo root
     A space sits between that menu and the circled i. The circled i explains
     each one. `(none)` adds no
     extra instruction set. **Explain** describes the Forth and its stack
-    effects. **Word** writes one loadable definition. **Review** comments
+    effects. **Word** writes small loadable definitions, each one job, with
+    a stack comment. **Review** comments
     on the reference file. **Port** writes the request in EditForth /
     64Forth style. A prompt that starts with `/explain`, `/word`,
     `/review`, or `/port` uses that skill for the one Ask. The text lives
@@ -222,15 +225,23 @@ To **fine-tune** a local model for 64Forth style (MLX → Ollama), see repo root
     when that file has text. The first Ask creates it from the built-in
     rules if it is missing. Edit that file to change the rules. A follow-up
     keeps the last three prompts in full and one line for each older
-    prompt. A long live section keeps its end. A caret excerpt longer
-    than about 8,000 characters keeps its start. When one of those is
-    cut, or the instruction file is cut, the status line says
-    `· context clipped`. Sending a caret window of a large file is
-    the usual case and does not set that note.  
+    prompt. A long live section keeps its end. When a follow-up cuts an
+    older prompt or the live section, the model also receives a session
+    checkpoint: the original objective, the cut request text, definitions
+    that were in the omitted Forth, failing agent notes, and the exact
+    error text stored on those notes. A caret excerpt longer than about
+    8,000 characters keeps its start. When one of those is cut, or the
+    instruction file is cut, the status line says `· context clipped`.
+    Sending a caret window of a large file is the usual case and does
+    not set that note.  
 8. Click **Agent Enhance Reply** to test the live section in a headless
    `EditForth --agent` run (Library **Autoload** on). The transcript stays in
-   the panel. The model’s corrected Forth replaces the live section. The header
-   records the last `status=` and stack depth.  
+   the panel. A run that ends `DONE (ok)` with an empty data stack leaves
+   the live section as it is. The same kernel error as the previous
+   enhance also leaves the live section, and the status line names that
+   error. Any other result is sent back to the model, which rewrites the
+   live section from the printed error, in one fenced Forth block. The header
+   records the last `status=`, stack depth, and error text.  
 9. Hand-edit the live section as needed, then use the status-strip **INCLUDE**
    button to load the session file into the live companion. INCLUDE still sends
    `ANEW <stem>_MODULE` for that file.
@@ -246,9 +257,13 @@ console.
 1. **Eval** — take the live section (the text after `\ --- live ---`) and run
    it in a fresh `EditForth --agent` with Autoload. Autoload output and errors
    go to the agent transcript.  
-2. **Enhance** — send that transcript plus the previous live text back to the
-   model. The host comments out the previous live section and writes the new
-   Forth after `\ --- live ---`.
+2. **Keep or enhance** — a transcript that ends `DONE (ok)` with data-stack
+   depth 0 keeps the live section and records the note in the header. The
+   same non-zero status and the same error text as the previous enhance
+   also keep the live section. Otherwise the transcript and the previous
+   live text go back to the model. The host comments out the previous live
+   section and writes the new Forth after `\ --- live ---`. The model is
+   told to fix the printed error and to stop after one fenced Forth block.
 
 Turn on **Show Agent Transcript** (beside the button) if you want to read the
 eval output. The transcript is not pasted into the file. For loading into your
@@ -390,8 +405,17 @@ calls one of those stays unmarked too. The float stack is not checked.
 `LOCALS|` takes the leftmost name from the top of the stack. `{:` … `:}`
 takes the last name from the top. A comment token `ud` or `d` is two cells.
 
-**Agent Enhance Reply** still runs the live section. The stack check does
-not replace that run.
+**Agent Enhance Reply** still runs the live section. A clean run with an
+empty data stack keeps that section. The stack check does not replace
+that run.
+
+A definition is one job, named as a verb, with `( before -- after )` right
+after the name. Lasting state is a `VARIABLE`. Locals are `{: name :}`.
+Every `IF` and `ELSE` ends with `THEN`. `DO` is `( limit start -- )`:
+`5 0 DO` counts 0 through 4, and `0 n DO` runs once. `?DO` skips when
+start and limit are equal. A word calls itself with `RECURSE`. `UNLOOP`
+only drops the loop parameters. These rules are in the skill files and in
+`AskForth/INSTRUCTIONS.txt`.
 
 With **Tool agent** on, the model may call `stack_effect` on a definition
 it is about to write, or on a fragment such as `DUP +`. A fragment is one

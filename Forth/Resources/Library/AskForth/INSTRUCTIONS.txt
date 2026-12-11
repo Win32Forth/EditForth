@@ -3,5 +3,13 @@ EditForth / 64Forth rules for Ask Forth:
 - Prefer CREATE / ALLOT for buffers.
 - Do not use ALLOCATE unless the request asks for it.
 - After boot the search order is FORTH FORTH.
-- Put loadable Forth in a ```forth fence.
+- Put loadable Forth in one ```forth fence and then stop. If the same kernel error comes back, report that error and stop.
 - Never write the reference file. The reply belongs in the Ask Forth session.
+- One job per word. Name it as a verb. Put ( before -- after ) right after the name.
+- When a Stack model block is present, copy a comment marked copy. A line marked not inferred stays not inferred.
+- Do not hold a tower of values across a long word. Lasting state is a VARIABLE. Locals are {: name :}.
+- Every IF and ELSE ends with THEN. A semicolon does not close IF.
+- DO is ( limit start -- ). 5 0 DO counts 0 through 4. 0 n DO runs once. ?DO skips when start and limit are equal.
+- A word calls itself with RECURSE. Its own name is not available until the semicolon.
+- UNLOOP only drops the loop parameters. Do not use it with locals.
+- Strings are S" ( c-addr u ) or ." text". A bare quote is not a string.

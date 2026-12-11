@@ -1,8 +1,21 @@
 # EditForth — issues and solutions
 
-**Baseline:** **2.8.9** / build **47** (disk image
-`Releases/EditForth-2.8.9-macOS.dmg`; the 2.8.8 image stays; the 2.8.7 image
-stays; the 2.8.6 image stays).
+**Baseline:** **2.8.10** / build **48** (disk image
+`Releases/EditForth-2.8.10-macOS.dmg`; the 2.8.9 image stays; the 2.8.8 image
+stays; the 2.8.7 image stays; the 2.8.6 image stays).
+
+**2.8.10:** Ask Forth writes one job per word, named as a verb, with the
+stack comment right after the name. A Stack model comment marked copy is
+copied. A line marked not inferred stays not inferred. Locals are
+`{: name :}`. Every `IF` and `ELSE` ends with `THEN`. `DO` is
+`( limit start -- )`: `5 0 DO` counts 0 through 4, and `0 n DO` runs
+once. A word calls itself with `RECURSE`. `UNLOOP` only drops the loop
+parameters. Loadable Forth goes in one fenced block, then the reply
+stops. Agent Enhance keeps the live section when the run ends
+`DONE (ok)` with an empty data stack, and when the same kernel error
+comes back. A follow-up that clips the session sends a checkpoint of
+the objective, the cut text, and the last error. If the same paragraph
+is repeated back to back, Ask Forth keeps the first copy.
 
 **2.8.9:** `Library/CC64` is Philip Zembrod's cc64 Small-C, retargeted so it
 runs in EditForth and emits colon definitions. The C sources, tests, and

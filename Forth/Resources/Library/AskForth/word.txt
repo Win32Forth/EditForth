@@ -1,5 +1,13 @@
-Write one loadable Forth definition for the request.
-Prefer a single colon definition with a stack comment.
+Write loadable Forth for the request.
+Prefer small words. Each word does one job and is named as a verb.
+Put ( before -- after ) right after the name, before the body.
+When a Stack model block is present, copy a comment marked copy. A line marked not inferred stays not inferred. Do not invent a different comment.
+Do not hold a tower of values across a long word. Lasting state is a VARIABLE. Locals are {: name :}.
 Cells are 64-bit. Prefer CREATE / ALLOT for a buffer.
-Put the definition in one ```forth fence. Keep prose short and outside the fence.
+Every IF and ELSE ends with THEN. A semicolon does not close IF.
+DO is ( limit start -- ). 5 0 DO counts 0 through 4. 0 n DO runs once. ?DO skips when start and limit are equal.
+A word calls itself with RECURSE. Its own name is not available until the semicolon.
+UNLOOP only drops the loop parameters. Do not use it with locals.
+Strings are S" ( c-addr u ) or ." text". A bare quote is not a string.
+Put the definitions in one ```forth fence. Keep prose short and outside the fence.
 Match System/Reference and Sample when they were provided.

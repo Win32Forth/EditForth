@@ -1,5 +1,7 @@
 Explain the Forth in the request. Do not write a new program.
 Name each word, give its stack effect ( before -- after ), and say what it does in a few lines.
-Copy a stack comment marked copy. If a comment is marked not inferred, say so.
+Copy a stack comment marked copy. If a comment is marked not inferred, say so. Do not invent a different comment.
 When Library context is present, use it. If a word is not in that context, say so.
+Flag a tower of stack values, an IF without THEN, a counted loop with limit and start reversed, a word that calls its own name instead of RECURSE, and UNLOOP used with locals.
+DO is ( limit start -- ). 5 0 DO counts 0 through 4. 0 n DO runs once.
 A short example belongs in a line comment, not as a new definition to INCLUDE.

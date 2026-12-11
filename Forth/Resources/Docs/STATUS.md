@@ -1,12 +1,58 @@
 # 64Forth development status
 
-**Current:** **2.8.9** (build **47**) — CC64 and the file list.
-Disk image `Releases/EditForth-2.8.9-macOS.dmg`. The 2.8.8 image stays.
+**Current:** **2.8.10** (build **48**) — Ask Forth.
+Disk image `Releases/EditForth-2.8.10-macOS.dmg`. The 2.8.9 image stays.
+The 2.8.8 image stays.
 The 2.8.7 image stays.
 The 2.8.6 image stays.
 Images older than 2.8.6 are not in Releases.
 
-**Last updated:** 2026-12-10
+**Last updated:** 2026-12-11
+
+---
+
+## v2.8.10 — Ask Forth
+
+**Version strings:** marketing **2.8.10**, build **48**. Disk image
+`Releases/EditForth-2.8.10-macOS.dmg`. Signed with Developer ID and
+notarized by Apple. The 2.8.9 image stays
+(`Releases/EditForth-2.8.9-macOS.dmg`).
+The 2.8.8 image stays (`Releases/EditForth-2.8.8-macOS.dmg`).
+The 2.8.7 image stays (`Releases/EditForth-2.8.7-macOS.dmg`).
+The 2.8.6 image stays (`Releases/EditForth-2.8.6-macOS.dmg`).
+Images older than 2.8.6 are not in Releases.
+Console stamp `Dec 11, 2026 9:12 AM`.
+
+**Console header stamp:**
+
+```text
+=== 64Forth 2.8.10 === Dec 11, 2026 9:12 AM ===
+```
+
+### Highlights
+
+- **Coding rules.** One job per word, named as a verb, with
+  `( before -- after )` right after the name. A Stack model comment
+  marked copy is copied. A line marked not inferred stays not inferred.
+  Locals are `{: name :}`. Every `IF` and `ELSE` ends with `THEN`.
+  `DO` is `( limit start -- )`: `5 0 DO` counts 0 through 4, and
+  `0 n DO` runs once. `?DO` skips when start and limit are equal.
+  A word calls itself with `RECURSE`. `UNLOOP` only drops the loop
+  parameters. Strings are `S"` or `."`.
+- **One fence.** Loadable Forth goes in one fenced block, then the
+  reply stops. If the same kernel error comes back, the reply names
+  that error and stops.
+- **Agent Enhance.** A run that ends `DONE (ok)` with an empty data
+  stack keeps the live section. The same kernel error as the previous
+  enhance also keeps it, and the status line names that error. Any
+  other result is rewritten from the printed error.
+- **Checkpoint.** A follow-up that clips an older prompt or the live
+  section sends the model a checkpoint: the original objective, the
+  cut request text, definitions that were omitted, and the exact
+  error text.
+- **Repeated text.** If the same paragraph comes back a second time
+  in a row, Ask Forth stops, keeps the first copy, and sets the status
+  to `Repeated text cut. The first copy was kept.`
 
 ---
 
