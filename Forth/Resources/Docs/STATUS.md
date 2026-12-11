@@ -42,6 +42,10 @@ Console stamp `Dec 10, 2026 7:09 PM`.
   that folder.
 - **Comments.** The word after `CHAR` or `[CHAR]` is a character.
   `[CHAR] (` does not paint the rest of the file as a comment.
+- **Checked.** `scripts/release.sh` archive, validate, emit-smoke, and dmg:
+  ANS-VALIDATE 395 passed, 0 failed; Hayes `ALL COUNTS ZERO — PASS`;
+  dbg-span PASS; VED64 emit produced `VED64.app`. The disk image was
+  archived again after this line.
 
 ---
 
