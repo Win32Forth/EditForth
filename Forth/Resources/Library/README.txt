@@ -38,6 +38,8 @@ Examples
   \ Stand-alone app kit base = GRAPHICS (see Docs/APPKIT.md); first emit target: tetra
   FROMLIB FLOAD Pascal/PASCAL.fth          \ Tiny Pascal → Forth translator
   FROMLIB S" Pascal/PASY.PAS" PASCAL-TO-FILE   \ then INCLUDED + DEMO
+  FROMLIB FLOAD CC64/CC64.FTH
+  FROMLIB S" CC64/c/samples/hello-host.c" CC64-TO-FILE
   FROMLIB FLOAD Sample/DOODLE64.fth        \ then: DOODLE (1-bit mouse demo)
   FROMLIB FLOAD Sample/DOODLECOLOR64.fth   \ then: DOODLECOLOR (COLOR8 + color bar)
   FROMLIB FLOAD Sample/RINGS.fth           \ then: RINGS (random COLOR8 rings; any key stops)

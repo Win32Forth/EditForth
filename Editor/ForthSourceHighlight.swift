@@ -105,6 +105,14 @@ enum ForthSourceHighlight {
             let token = ns.substring(with: NSRange(location: start, length: index - start))
             let upper = token.uppercased()
 
+            // CHAR and [CHAR] parse this word as one character. "(" and "\"
+            // are characters here, not a comment.
+            if expectChar {
+                expectChar = false
+                append(start, index, .number, "character")
+                continue
+            }
+
             if upper == "\\" {
                 let lineEnd = endOfLine(ns, from: start, count: count)
                 append(start, lineEnd, .comment, nil)
@@ -133,11 +141,6 @@ enum ForthSourceHighlight {
                 continue
             }
 
-            if expectChar {
-                expectChar = false
-                append(start, index, .number, "character")
-                continue
-            }
             if expectName {
                 expectName = false
                 defined.insert(upper)
@@ -145,9 +148,10 @@ enum ForthSourceHighlight {
                 continue
             }
 
+            // Keep this even when the glossary has no entry for the word.
+            if upper == "CHAR" || upper == "[CHAR]" { expectChar = true }
             if classifyWord(token, upper: upper, start: start, end: index) {
                 if nameFollowers.contains(upper) { expectName = true }
-                if upper == "CHAR" || upper == "[CHAR]" { expectChar = true }
                 continue
             }
             if let numberTip = numberTip(token) {
@@ -218,6 +222,43 @@ enum ForthSourceHighlight {
         }
         if runs.first(where: { text($0).contains("hi") })?.kind != .string {
             fail("string")
+        }
+        let mixedSrc = "[CHAR] ( ( n -- n ) DUP"
+        let mixedNS = mixedSrc as NSString
+        let mixed = paint(mixedSrc)
+        let mixedText = mixed.map {
+            mixedNS.substring(with: NSRange(location: $0.location, length: $0.length))
+        }
+        if mixedText != ["[CHAR]", "(", "( n -- n )", "DUP"]
+            || mixed.count != 4
+            || mixed[1].kind != .number
+            || mixed[2].kind != .comment
+            || mixed[3].kind != .documented {
+            fail("char open paren \(mixedText) \(mixed.map { "\($0.kind)" })")
+        }
+        let slashSrc = "[CHAR] \\ IF"
+        let slashNS = slashSrc as NSString
+        let slash = paint(slashSrc)
+        let slashText = slash.map {
+            slashNS.substring(with: NSRange(location: $0.location, length: $0.length))
+        }
+        if slash.contains(where: { $0.kind == .comment })
+            || slashText != ["[CHAR]", "\\", "IF"]
+            || slash.dropFirst().first?.kind != .number
+            || slash.last?.kind != .conditional {
+            fail("char backslash \(slashText)")
+        }
+        let blockSrc = "char (\nIF\n[CHAR] )\nDUP"
+        let block = paint(blockSrc)
+        if block.contains(where: { $0.kind == .comment }) {
+            fail("char paren spanned lines")
+        }
+        let blockNS = blockSrc as NSString
+        let blockIF = block.first {
+            blockNS.substring(with: NSRange(location: $0.location, length: $0.length)) == "IF"
+        }
+        if blockIF?.kind != .conditional {
+            fail("IF after char paren")
         }
         let cond = paint("IF ELSE THEN BEGIN WHILE REPEAT DUP")
         let condText = "IF ELSE THEN BEGIN WHILE REPEAT DUP" as NSString

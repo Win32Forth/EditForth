@@ -1,0 +1,2 @@
+/* EditForth host stand-in for the C16 runtime layout header. */
+#pragma cc64 0xfd 0xfb 0x1001 0x1040 0x7ee 0x7ffe 0x8000 rt-c16-10-7f

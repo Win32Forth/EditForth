@@ -1,11 +1,47 @@
 # 64Forth development status
 
-**Current:** **2.8.8** (build **46**) — Ask Forth thinking and 256K.
-Disk image `Releases/EditForth-2.8.8-macOS.dmg`. The 2.8.7 image stays.
+**Current:** **2.8.9** (build **47**) — CC64 and the file list.
+Disk image `Releases/EditForth-2.8.9-macOS.dmg`. The 2.8.8 image stays.
+The 2.8.7 image stays.
 The 2.8.6 image stays.
 Images older than 2.8.6 are not in Releases.
 
-**Last updated:** 2026-12-09
+**Last updated:** 2026-12-10
+
+---
+
+## v2.8.9 — CC64 and the file list
+
+**Version strings:** marketing **2.8.9**, build **47**. Disk image
+`Releases/EditForth-2.8.9-macOS.dmg`. Signed with Developer ID and
+notarized by Apple. The 2.8.8 image stays
+(`Releases/EditForth-2.8.8-macOS.dmg`).
+The 2.8.7 image stays (`Releases/EditForth-2.8.7-macOS.dmg`).
+The 2.8.6 image stays (`Releases/EditForth-2.8.6-macOS.dmg`).
+Images older than 2.8.6 are not in Releases.
+Console stamp `Dec 10, 2026 7:09 PM`.
+
+**Console header stamp:**
+
+```text
+=== 64Forth 2.8.9 === Dec 10, 2026 7:09 PM ===
+```
+
+### Highlights
+
+- **CC64.** `Library/CC64` is Philip Zembrod's cc64 Small-C. The C
+  sources, tests, and headers are the original files. `CC64.FTH` is an
+  EditForth translator. It emits colon definitions, keeps signed 16-bit
+  ints, and keeps pointers as host addresses. Generated Forth breaks a
+  line at `IF`, `ELSE`, `THEN`, `BEGIN`, `WHILE`, `REPEAT`, and
+  `UNTIL`, and indents the enclosed words.
+  `FROMLIB FLOAD CC64/CC64.FTH`, then
+  `FROMLIB S" CC64/c/samples/hello-host.c" CC64-TO-FILE`.
+- **Open Folder.** Right-click a folder in the file list, or the folder
+  name at the top of the list, and choose Open Folder. Finder opens
+  that folder.
+- **Comments.** The word after `CHAR` or `[CHAR]` is a character.
+  `[CHAR] (` does not paint the rest of the file as a comment.
 
 ---
 

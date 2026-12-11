@@ -6,6 +6,7 @@
 //  The directory starts at the last folder chosen for this list, or
 //  ~/Documents/EditForth the first time, with Docs open when present.
 //  The folder name is a menu of the ten most recent roots.
+//  Right-click a folder for Open Folder, which opens that folder in Finder.
 //  New, Save, and Share
 //  use the same document actions as the File menu. Share runs Save As.
 //
@@ -360,6 +361,11 @@ struct FileListSidebar: View {
             .menuIndicator(.hidden)
             .frame(maxWidth: .infinity, alignment: .leading)
             .help("Recent folders for this list. \(model.root.path)")
+            .contextMenu {
+                Button("Open Folder") {
+                    openFolderInFinder(model.root.path)
+                }
+            }
             .padding(.horizontal, 8)
             .padding(.bottom, 6)
 
@@ -465,6 +471,7 @@ private struct FileListBranch: View {
             }
             .buttonStyle(.plain)
             .help(entry.name)
+            .folderContextMenu(path: entry.isDirectory ? entry.path : nil)
 
             if entry.isDirectory, model.isExpanded(entry.path) {
                 FileListBranch(
@@ -475,6 +482,29 @@ private struct FileListBranch: View {
                     onOpen: onOpen
                 )
             }
+        }
+    }
+}
+
+/// Finder window showing the contents of `path`.
+private func openFolderInFinder(_ path: String) {
+    let url = URL(fileURLWithPath: path, isDirectory: true)
+    if !NSWorkspace.shared.open(url) {
+        NSWorkspace.shared.activateFileViewerSelecting([url])
+    }
+}
+
+private extension View {
+    @ViewBuilder
+    func folderContextMenu(path: String?) -> some View {
+        if let path {
+            contextMenu {
+                Button("Open Folder") {
+                    openFolderInFinder(path)
+                }
+            }
+        } else {
+            self
         }
     }
 }

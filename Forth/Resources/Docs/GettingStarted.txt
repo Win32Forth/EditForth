@@ -13,7 +13,8 @@ Wait until the console shows ok(0)> before you type a command.
 The first demo is HELLO.fth, in Library/Sample. The list on the left
 opens the last folder you chose for it. The first time, that is
 Documents/EditForth, with Docs open. Click a folder name to open or
-close it. There is no separate read-only list.
+close it. Right-click a folder and choose Open Folder. Finder opens
+that folder. There is no separate read-only list.
 
 Click Library, then Sample, until both are open. Click HELLO.fth once.
 It opens in this window. Click the GettingStarted tab to come back.
@@ -48,7 +49,9 @@ Restart, to the right of Pause, boots a fresh Forth and clears the
 console. It shows Restarting Forth…. It does not include the open
 file again. INCLUDE the file again after Restart.
 
-Library holds the samples. System holds the Forth system sources,
+Library holds the samples. Library/CC64 is a Small-C compiler.
+FROMLIB FLOAD CC64/CC64.FTH loads it. Notes are in Library/CC64/README.txt.
+System holds the Forth system sources,
 including AutoLoad. You can read and edit those files here. The
 application itself is built from the EditForth Xcode project.
 
