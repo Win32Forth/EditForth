@@ -53,6 +53,10 @@ Console stamp `Dec 11, 2026 9:12 AM`.
 - **Repeated text.** If the same paragraph comes back a second time
   in a row, Ask Forth stops, keeps the first copy, and sets the status
   to `Repeated text cut. The first copy was kept.`
+- **Checked.** `scripts/release.sh` archive, validate, emit-smoke, and dmg:
+  ANS-VALIDATE 395 passed, 0 failed; Hayes `ALL COUNTS ZERO — PASS`;
+  dbg-span PASS; VED64 emit produced `VED64.app`. The disk image was
+  archived again after this line.
 
 ---
 
