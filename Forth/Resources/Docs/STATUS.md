@@ -53,7 +53,10 @@ Console stamp `Dec 11, 2026 7:41 PM`.
   `FROMLIB FLOAD Lisp/lisp.fth`.
 - **Locals.** `{: name :}` is the complete declaration. `UNLOOP EXIT`
   in a word with locals is valid.
-- **Checked.** `scripts/release.sh` archive, validate, emit-smoke, and dmg.
+- **Checked.** `scripts/release.sh` archive, validate, emit-smoke, and dmg:
+  ANS-VALIDATE 395 passed, 0 failed; Hayes `ALL COUNTS ZERO — PASS`;
+  dbg-span PASS; VED64 emit produced `VED64.app`. The disk image was
+  archived again after this line.
 
 ---
 
