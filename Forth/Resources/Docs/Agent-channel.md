@@ -3,9 +3,9 @@
 **Public domain.** Headless control so tools (Grok, CI, scripts) can load Forth
 files and capture console output without driving the GUI.
 
-**Status:** shipped (**64Forth 1.1.2+**; current **2.8.10**, build **48**,
-banner `Dec 11, 2026 9:12 AM`). Disk image
-`Releases/EditForth-2.8.10-macOS.dmg`. The 2.8.9 image stays.
+**Status:** shipped (**64Forth 1.1.2+**; current **2.8.11**, build **49**, banner `Dec 11, 2026 7:41 PM`). Disk image
+`Releases/EditForth-2.8.11-macOS.dmg`. The 2.8.10 image stays.
+The 2.8.9 image stays.
 The 2.8.8 image stays.
 The 2.8.7 image stays.
 The 2.8.6 image stays.
@@ -60,6 +60,26 @@ Helper:
 | `-h` / `--help` | Help |
 
 `-e` and `-f` may repeat; order is preserved.
+
+## Ask Forth (`--askforth`)
+
+Headless Ask Forth uses the same stack model, skill files, Library RAG,
+repetition cut, and Review rewrite drop as the panel. It does not open a
+window. Review keeps the notes and drops a replacement program.
+
+```bash
+EditForth --askforth --help
+EditForth --askforth --dump-stack -r ~/Documents/EditForth/demo-review.fth
+EditForth --askforth --skill review --no-think --temperature 0.15 \
+  --model qwen3.5:4b --seed 1 \
+  -r ~/Documents/EditForth/demo-review.fth \
+  --prompt 'Check the counted loop, the IF, the self-call, and the locals.' \
+  -o /tmp/askforth-review.fth
+```
+
+`--dump-stack` prints the stack model and exits. `--dump-prompt` prints the
+system and user messages. `--seed` is Ollama `options.seed` (the panel does
+not send a seed). `--repeat N` runs the same Ask N times.
 
 ## Exit status
 

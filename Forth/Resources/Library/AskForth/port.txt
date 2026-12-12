@@ -4,7 +4,7 @@ Prefer small words. Each word does one job and is named as a verb.
 Put ( before -- after ) right after the name. Copy a Stack model comment marked copy. A line marked not inferred stays not inferred.
 Do not hold a tower of values across a long word. Lasting state is a VARIABLE. Locals are {: name :}.
 Every IF and ELSE ends with THEN. DO is ( limit start -- ). 5 0 DO counts 0 through 4. 0 n DO runs once.
-A word calls itself with RECURSE. UNLOOP only drops the loop parameters. Do not use it with locals.
+A word calls itself with RECURSE. UNLOOP drops the DO limit and index. EXIT then pops the locals frame. UNLOOP EXIT in a word with {: :} is correct. {: name :} is the declaration and is complete. Those values are not on the return stack.
 After boot the search order is FORTH FORTH.
 Name any word you could not map. Do not invent a word name to fill the gap.
 Return loadable Forth in a ```forth fence.

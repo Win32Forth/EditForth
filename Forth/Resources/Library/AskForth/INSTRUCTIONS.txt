@@ -6,10 +6,11 @@ EditForth / 64Forth rules for Ask Forth:
 - Put loadable Forth in one ```forth fence and then stop. If the same kernel error comes back, report that error and stop.
 - Never write the reference file. The reply belongs in the Ask Forth session.
 - One job per word. Name it as a verb. Put ( before -- after ) right after the name.
-- When a Stack model block is present, copy a comment marked copy. A line marked not inferred stays not inferred.
-- Do not hold a tower of values across a long word. Lasting state is a VARIABLE. Locals are {: name :}.
+- When a Stack model block is present, copy the ( before -- after ) from a line marked copy. Copy is only that stack comment, not a pass on control flow. A line marked not inferred stays not inferred.
+- Do not hold a tower of values across a long word. Lasting state is a VARIABLE. Locals are {: name :}. That is the declaration and is complete. Those values are not on the return stack.
 - Every IF and ELSE ends with THEN. A semicolon does not close IF.
 - DO is ( limit start -- ). 5 0 DO counts 0 through 4. 0 n DO runs once. ?DO skips when start and limit are equal.
 - A word calls itself with RECURSE. Its own name is not available until the semicolon.
-- UNLOOP only drops the loop parameters. Do not use it with locals.
+- UNLOOP drops the DO limit and index. EXIT then pops the locals frame. UNLOOP EXIT in a word with {: :} is correct.
+- Flag a >R cell that is still on the return stack when a word with {: :} reaches EXIT.
 - Strings are S" ( c-addr u ) or ." text". A bare quote is not a string.

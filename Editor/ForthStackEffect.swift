@@ -13,7 +13,7 @@ import Foundation
 enum ForthStackEffect {
     /// Always added to the Ask Forth system prompt.
     static let promptRule = """
-    A deterministic stack model traces colon definitions from an empty data stack. An underflow is an input; the first missing item is TOS. When the user message contains a Stack model block, copy a comment marked copy. Do not invent a different ( before -- after ) for that definition. If the block says not inferred, say so instead of guessing a stack comment.
+    A deterministic stack model traces colon definitions from an empty data stack. An underflow is an input; the first missing item is TOS. When the user message contains a Stack model block, copy the ( before -- after ) from a line marked copy. Copy is only that stack comment, not a pass on control flow. Do not invent a different ( before -- after ). If the block says not inferred, say so instead of guessing a stack comment. A copy line can still name a reversed DO or a self-call.
     """
 
     /// Closed colon definitions only. Prose and unclosed ":" return nil.
@@ -69,8 +69,25 @@ enum ForthStackEffect {
         check("PLUS", ": T + ;", contains: [": T ( n1 n2 -- n3 ) — copy"])
         check("DUP+", ": T DUP + ;", contains: [": T ( x -- n3 ) — copy"])
         check("literals", ": T 10 0 ;", contains: [": T ( -- 10 0 ) — copy"])
-        check("do-literals", ": T 10 0 DO I . LOOP ;", contains: [": T ( -- ) — copy"])
+        check("do-literals", ": T 10 0 DO I . LOOP ;", contains: [": T ( -- ) — copy"], absent: ["reversed"])
         check("do-inputs", ": T DO I . LOOP ;", contains: [": T ( limit index -- ) — copy"])
+        check(
+            "reversed-do",
+            ": SUM-UP ( n -- n ) 0 5 DO I + LOOP ;",
+            contains: ["— copy", "limit and start reversed"]
+        )
+        check(
+            "self-call",
+            ": WALK ( n -- n ) DUP 0= IF EXIT THEN 1- WALK ;",
+            contains: ["self-call by name", "RECURSE"],
+            absent: ["unknown word WALK"]
+        )
+        check(
+            "demo-scan",
+            ": SCAN ( n -- ) {: n :} n 0 ?DO I . n I = IF UNLOOP EXIT THEN LOOP ;",
+            contains: ["— copy"],
+            absent: ["reversed", "self-call"]
+        )
         check("countdown", ": T BEGIN DUP WHILE 1- REPEAT DROP ;", contains: [": T ( x -- ) — copy"])
         check(
             "while-carry",
@@ -182,7 +199,7 @@ enum ForthStackEffect {
 
     private static func format(_ defs: [DefResult]) -> String {
         var lines = [
-            "Stack model — traced from an empty data stack. An underflow is an input. Copy a comment marked copy. Do not invent a different ( before -- after ). A line marked not inferred has no trustworthy comment."
+            "Stack model — traced from an empty data stack. An underflow is an input. Copy the ( before -- after ) from a line marked copy. Copy is only that stack comment, not a pass on control flow. Do not invent a different ( before -- after ). A line marked not inferred has no trustworthy comment."
         ]
         var used = lines[0].count
         var truncated = false
@@ -517,6 +534,10 @@ enum ForthStackEffect {
         var exits: [[Cell]] = []
         var live: Bool = true
         var line: Int = 1
+        /// Literal start (index) from `DO` / `?DO`, when both ends were literals.
+        var doStart: Int? = nil
+        /// Literal limit from `DO` / `?DO`, when both ends were literals.
+        var doLimit: Int? = nil
 
         mutating func insertDataBottom(_ cell: Cell) {
             switch kind {
@@ -667,7 +688,7 @@ enum ForthStackEffect {
                 word = token.text
                 if caret <= token.endUTF16 { break }
             }
-            let tracer = Tracer(body: body, base: base, users: users)
+            let tracer = Tracer(body: body, base: base, users: users, defName: span.name)
             let live = tracer.livePicture()
             let text = live.slots.map(\.text).joined(separator: " ")
             return ForthStackPicture(
@@ -833,7 +854,7 @@ enum ForthStackEffect {
                 body.append(token)
             }
             guard closed else { return }
-            let tracer = Tracer(body: body, base: base, users: users)
+            let tracer = Tracer(body: body, base: base, users: users, defName: name)
             let outcome = tracer.run(name: name, line: colonLine)
             results.append(outcome.result)
             users[name.uppercased()] = UserWord(pattern: outcome.registered, immediate: false)
@@ -869,16 +890,19 @@ enum ForthStackEffect {
         var unknowns: [String] = []
         var declared: String?
         var bracket = 0
+        var defName = ""
 
-        init(body: [Token], base: Int, users: [String: UserWord]) {
+        init(body: [Token], base: Int, users: [String: UserWord], defName: String = "") {
             self.body = body
             self.base = base
             self.users = users
+            self.defName = defName
         }
 
         var skipEffects: Bool { unreachable || gaveUp }
 
         func run(name: String, line: Int) -> TraceOutcome {
+            defName = name
             while index < body.count {
                 step()
             }
@@ -1234,6 +1258,10 @@ enum ForthStackEffect {
                     sawFloat = true
                 } else if upper == "]" {
                     break
+                } else if !defName.isEmpty && upper == defName.uppercased() {
+                    clearQdup()
+                    note("self-call by name; use RECURSE")
+                    applyRecurse()
                 } else {
                     clearQdup()
                     giveUpWord(display)
@@ -1449,13 +1477,20 @@ enum ForthStackEffect {
 
         private func opDO(line: Int) {
             clearQdup()
+            var startLit: Int?
+            var limitLit: Int?
             if !skipEffects {
                 let indexCell = pop("index")
                 let limit = pop("limit")
+                startLit = indexCell.literal
+                limitLit = limit.literal
                 ret.append(limit)
                 ret.append(indexCell)
             }
-            frames.append(Frame(kind: .doLoop, dataA: data, retCount: ret.count, live: !skipEffects, line: line))
+            var frame = Frame(kind: .doLoop, dataA: data, retCount: ret.count, live: !skipEffects, line: line)
+            frame.doStart = startLit
+            frame.doLimit = limitLit
+            frames.append(frame)
         }
 
         private func opLOOP(plus: Bool, line: Int) {
@@ -1467,6 +1502,11 @@ enum ForthStackEffect {
             }
             if plus && !skipEffects {
                 _ = pop("n")
+            }
+            // DO is ( limit start -- ). 5 0 DO counts 0 through 4. 0 5 DO
+            // with LOOP (+1) is reversed. A countdown uses +LOOP, so leave it.
+            if !plus, let start = frame.doStart, let limit = frame.doLimit, start > limit {
+                note("limit and start reversed")
             }
             var paths: [[Cell]] = []
             if !unreachable && !gaveUp {

@@ -1,7 +1,9 @@
 Review the reference file. Do not rewrite it and do not emit a replacement program.
 Comment on stack effects, undefined words, and control flow.
-Copy a stack comment marked copy. If a comment is marked not inferred, say so. Do not invent a different comment.
-Flag a tower of stack values, an IF without THEN, a counted loop with limit and start reversed, a self-call by name instead of RECURSE, and UNLOOP used with locals.
+Copy the ( before -- after ) from a line marked copy. Copy is only that stack comment, not a pass on control flow. If a comment is marked not inferred, say so. Do not invent a different comment.
+Flag a tower of stack values, an IF without THEN, a counted loop with limit and start reversed, and a self-call by name instead of RECURSE.
+{: name :} is the declaration and is complete. Those values are not on the return stack. Write no note about how a local is declared.
+UNLOOP drops the DO limit and index. EXIT then pops the locals frame. UNLOOP EXIT in a word with {: :} is correct. Write no note about UNLOOP EXIT or LEAVE. A word that already has {: name :} and UNLOOP EXIT needs no locals note.
+Flag a >R cell that is still on the return stack when a word with {: :} reaches EXIT.
 DO is ( limit start -- ). 5 0 DO counts 0 through 4. 0 n DO runs once. ?DO skips when start and limit are equal.
-Cite path:line when a line number is available.
-Put the notes in the Ask Forth reply as line comments.
+Cite path:line when a line number is available. One short note per issue. Then stop.

@@ -2,8 +2,9 @@
 
 ## Version
 
-Marketing **2.8.10** / build **48**. Disk image **2.8.10**
-(`Releases/EditForth-2.8.10-macOS.dmg`, one app). The 2.8.9 image stays
+Marketing **2.8.11** / build **49**. Disk image **2.8.11**
+(`Releases/EditForth-2.8.11-macOS.dmg`, one app). The 2.8.10 image stays
+(`Releases/EditForth-2.8.10-macOS.dmg`). The 2.8.9 image stays
 (`Releases/EditForth-2.8.9-macOS.dmg`). The 2.8.8 image stays
 (`Releases/EditForth-2.8.8-macOS.dmg`). The 2.8.7 image stays
 (`Releases/EditForth-2.8.7-macOS.dmg`). The 2.8.6 image stays
@@ -11,6 +12,18 @@ Marketing **2.8.10** / build **48**. Disk image **2.8.10**
 this folder. **EditForth.app** is one app: the editor process and a
 companion process of the same executable. The **64Forth** target remains for
 a standalone Forth app. First public release was **v2.0.0**.
+
+**2.8.11:** Review keeps notes and drops a replacement program after
+them. Status is `Replacement program dropped. The notes were kept.` A
+Forth-only reply stays. Copy on a Stack model line is only the
+`( before -- after )`. Reversed `DO` and a self-call by name are named
+on those copy lines. An 80-character run that repeats, including inside
+one paragraph, is cut after the first copy. Ollama omits `think` when
+the model has no thinking capability, and retries once without `think`
+on HTTP 400. Hybrid retrieve skips AskForth session files. Headless
+Ask Forth is `EditForth --askforth`. `Library/Lisp` is Mark Probst's
+Lisp in Forth, MIT license. `FROMLIB FLOAD Lisp/lisp.fth`. Locals are
+`{: name :}`. `UNLOOP EXIT` in a word with locals is valid.
 
 **2.8.10:** Ask Forth writes one job per word, named as a verb, with the
 stack comment right after the name. A Stack model comment marked copy is

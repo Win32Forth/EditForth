@@ -13,6 +13,9 @@ import SwiftUI
 @main
 nonisolated enum EditForthMain {
     static func main() {
+        if AskForthHeadless.isRequested {
+            AskForthHeadless.runAndExit()
+        }
         if AgentChannel.isRequested {
             AgentChannel.runAndExit()
         }

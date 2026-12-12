@@ -7,7 +7,7 @@ Cells are 64-bit. Prefer CREATE / ALLOT for a buffer.
 Every IF and ELSE ends with THEN. A semicolon does not close IF.
 DO is ( limit start -- ). 5 0 DO counts 0 through 4. 0 n DO runs once. ?DO skips when start and limit are equal.
 A word calls itself with RECURSE. Its own name is not available until the semicolon.
-UNLOOP only drops the loop parameters. Do not use it with locals.
+UNLOOP drops the DO limit and index. EXIT then pops the locals frame. UNLOOP EXIT in a word with {: :} is correct. {: name :} is the declaration and is complete. Those values are not on the return stack.
 Strings are S" ( c-addr u ) or ." text". A bare quote is not a string.
 Put the definitions in one ```forth fence. Keep prose short and outside the fence.
 Match System/Reference and Sample when they were provided.

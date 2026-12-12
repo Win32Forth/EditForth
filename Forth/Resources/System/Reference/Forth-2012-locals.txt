@@ -2,6 +2,15 @@ Forth 2012 Standard — locals
 Source: forth-standard.org / Forth 200x committee HTML (2014 package).
 For Ask Forth Library reference. See Reference/README.txt.
 
+EditForth annotation (this paragraph is not part of the 2012 standard).
+It was added so Ask Forth Review does not treat {: :} as missing (LOCAL).
+Programmers declare locals with {: name :}. That is complete. Do not flag
+a word that already has {: n :}. (LOCAL) is the compile-time protocol that
+{: :} and LOCALS| send; it is not source a program writes. Locals live in
+a separate frame, not on the return stack. UNLOOP drops the DO limit and
+index. EXIT then pops the locals frame. UNLOOP EXIT is correct. Flag only
+a leftover >R cell at EXIT.
+
 Forth 200x: The optional Locals word set
 
 < The optional Floating-Point word set
@@ -39,6 +48,9 @@ String  Value data type Constant? Meaning
   maximum number of local variables in a definition
 
 13.3.3 Processing locals
+
+EditForth: {: name :} already sends these (LOCAL) messages. Do not ask a
+program that uses {: :} to write (LOCAL).
 
 To support the locals word set, a system shall provide a mechanism
 to receive the messages defined by (LOCAL) and respond as
@@ -222,6 +234,8 @@ to provide all of the Locals and Locals Extensions word sets.
 13.6.1.0086
 
 (LOCAL)
+
+EditForth: application source uses {: name :}, not this word.
 
 paren-local-paren
 

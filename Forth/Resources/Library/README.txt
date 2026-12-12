@@ -38,6 +38,7 @@ Examples
   \ Stand-alone app kit base = GRAPHICS (see Docs/APPKIT.md); first emit target: tetra
   FROMLIB FLOAD Pascal/PASCAL.fth          \ Tiny Pascal → Forth translator
   FROMLIB S" Pascal/PASY.PAS" PASCAL-TO-FILE   \ then INCLUDED + DEMO
+  FROMLIB FLOAD Lisp/lisp.fth              \ Mark Probst Lisp; load prints 6 4 120 ()
   FROMLIB FLOAD CC64/CC64.FTH
   FROMLIB S" CC64/c/samples/hello-host.c" CC64-TO-FILE
   FROMLIB FLOAD Sample/DOODLE64.fth        \ then: DOODLE (1-bit mouse demo)
@@ -116,6 +117,15 @@ Pascal (Tiny Pascal → Forth)
   Samples: PASY.PAS / PASY-SAMPLE.fth (clear demo), PASX.PAS / PASX-SAMPLE.fth
   Docs:    Library/Pascal/README.txt
 
+Lisp (Mark Probst, EditForth port)
+----------------------------------
+  Load:    FROMLIB FLOAD Lisp/lisp.fth
+  Words:   lisp-load-from-string  lisp-load-from-file  lisp-display  lisp-eval
+  Specials: quote lambda define cond t
+  Builtins: + - * cons car cdr eq? display
+  Sample:  Lisp/test.scm  (twice and fak; load prints 4 120 ())
+  Docs:    Library/Lisp/README.txt
+
 User data (Documents/64Forth)
 -----------------------------
   First launch copies Library / AutoLoad / Docs into Documents/64Forth.
@@ -125,4 +135,4 @@ After editing Library .fth files, rebuild/run so the bundle copy updates
 (or use Tools → Update / Restore for the Documents/64Forth tree).
 
 See Testing/ANSValidate/src/README.txt, Editor/SZ-EDITOR-README.txt,
-Pascal/README.txt, and Docs/README.txt.
+Pascal/README.txt, Lisp/README.txt, and Docs/README.txt.

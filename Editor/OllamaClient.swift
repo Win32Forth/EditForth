@@ -19,17 +19,21 @@ struct OllamaClient: LLMClient {
     var contextTokens: Int
     /// Chat `think`. False asks the model to answer without a reasoning trace.
     var thinking: Bool
+    /// Ollama `options.seed`. Nil leaves sampling unseeded (GUI default).
+    var seed: Int?
 
     init(
         baseURL: URL = URL(string: "http://127.0.0.1:11434")!,
         temperature: Double = AskForthLLMSettings.defaultTemperature,
         contextTokens: Int = AskForthLLMSettings.defaultContextTokens,
-        thinking: Bool = true
+        thinking: Bool = true,
+        seed: Int? = nil
     ) {
         self.baseURL = baseURL
         self.temperature = AskForthLLMSettings.clampTemperature(temperature)
         self.contextTokens = AskForthLLMSettings.clampContextTokens(contextTokens)
         self.thinking = thinking
+        self.seed = seed
     }
 
     func ping() async -> Bool {
@@ -90,24 +94,100 @@ struct OllamaClient: LLMClient {
         stream: Bool,
         onDelta: @escaping @Sendable (String) async -> Void
     ) async throws -> LLMChatMessage {
+        let thinkValue = await resolvedThinkField(for: model)
+        do {
+            return try await performChat(
+                messages: messages,
+                tools: tools,
+                model: model,
+                stream: stream,
+                think: thinkValue,
+                onDelta: onDelta
+            )
+        } catch let error as LLMClientError {
+            guard case .badStatus(let code, let body) = error,
+                  code == 400,
+                  thinkValue == true,
+                  Self.thinkingRejected(body) else {
+                throw error
+            }
+            Self.thinkingCache.set(model, false)
+            return try await performChat(
+                messages: messages,
+                tools: tools,
+                model: model,
+                stream: stream,
+                think: nil,
+                onDelta: onDelta
+            )
+        }
+    }
+
+    /// `true`/`false` is sent as Ollama `think`. `nil` omits the field.
+    /// `qwen2.5-coder:7b` and other non-thinking models reject `think: true` with HTTP 400.
+    private func resolvedThinkField(for model: String) async -> Bool? {
+        if let supported = Self.thinkingCache.get(model) {
+            return supported ? thinking : nil
+        }
+        if let supported = await fetchThinkingSupport(model: model) {
+            Self.thinkingCache.set(model, supported)
+            return supported ? thinking : nil
+        }
+        return thinking
+    }
+
+    private func fetchThinkingSupport(model: String) async -> Bool? {
+        let url = baseURL.appendingPathComponent("api/show")
+        var request = URLRequest(url: url)
+        request.httpMethod = "POST"
+        request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        request.timeoutInterval = 2
+        request.httpBody = try? JSONSerialization.data(withJSONObject: ["model": model])
+        do {
+            let (data, response) = try await URLSession.shared.data(for: request)
+            guard (response as? HTTPURLResponse)?.statusCode == 200,
+                  let obj = try JSONSerialization.jsonObject(with: data) as? [String: Any],
+                  let caps = obj["capabilities"] as? [String] else {
+                return nil
+            }
+            return caps.contains { $0.caseInsensitiveCompare("thinking") == .orderedSame }
+        } catch {
+            return nil
+        }
+    }
+
+    private func performChat(
+        messages: [LLMChatMessage],
+        tools: [LLMToolDefinition]?,
+        model: String,
+        stream: Bool,
+        think: Bool?,
+        onDelta: @escaping @Sendable (String) async -> Void
+    ) async throws -> LLMChatMessage {
         let url = baseURL.appendingPathComponent("api/chat")
         var request = URLRequest(url: url)
         request.httpMethod = "POST"
         request.setValue("application/json", forHTTPHeaderField: "Content-Type")
         request.timeoutInterval = 300
 
+        var options: [String: Any] = [
+            "num_predict": LLMGenerationLimits.maxCompletionTokens,
+            "temperature": temperature,
+            "num_ctx": contextTokens
+        ]
+        if let seed {
+            options["seed"] = seed
+        }
         var body: [String: Any] = [
             "model": model,
             "stream": stream,
-            "think": thinking,
             "messages": messages.map { encodeMessage($0) },
             // Avoid short Modelfile / daemon defaults cutting off long Forth answers.
-            "options": [
-                "num_predict": LLMGenerationLimits.maxCompletionTokens,
-                "temperature": temperature,
-                "num_ctx": contextTokens
-            ]
+            "options": options
         ]
+        if let think {
+            body["think"] = think
+        }
         if let tools, !tools.isEmpty {
             body["tools"] = tools.map { encodeTool($0) }
         }
@@ -118,6 +198,29 @@ struct OllamaClient: LLMClient {
         }
         return try await readChatOnce(request: request, onDelta: onDelta)
     }
+
+    private static func thinkingRejected(_ body: String) -> Bool {
+        body.localizedCaseInsensitiveContains("does not support thinking")
+    }
+
+    private final class ThinkingCache: @unchecked Sendable {
+        private let lock = NSLock()
+        private var values: [String: Bool] = [:]
+
+        func get(_ model: String) -> Bool? {
+            lock.lock()
+            defer { lock.unlock() }
+            return values[model]
+        }
+
+        func set(_ model: String, _ value: Bool) {
+            lock.lock()
+            defer { lock.unlock() }
+            values[model] = value
+        }
+    }
+
+    private static let thinkingCache = ThinkingCache()
 
     private func encodeMessage(_ message: LLMChatMessage) -> [String: Any] {
         var dict: [String: Any] = [

@@ -37,7 +37,14 @@ does not insert text. **2.8.8:** each Ollama profile has **Think before
 answering**. New profiles start on, matching `qwen3.5`. A saved profile
 that turned thinking off stays off. The context menu adds **256K**.
 **32K** stays the default. **256K** matches `qwen3.5:4b`. On this 24 GB
-Mac, keep `qwen3.8:27b` at **8K** or **16K**.
+Mac, keep `qwen3.8:27b` at **8K** or **16K**. **2.8.11:** Review keeps
+notes and drops a replacement program after them. Copy on a Stack model
+line is only the `( before -- after )`. An 80-character run that
+repeats, including inside one paragraph, is cut after the first copy.
+Ollama omits `think` when the model has no thinking capability.
+Hybrid retrieve skips AskForth session files. Headless Ask Forth is
+`EditForth --askforth`. `Library/Lisp` is Mark Probst's Lisp in Forth,
+MIT license.
 
 ## Requirements (providers)
 
@@ -54,11 +61,13 @@ Choices are **2K, 4K, 8K, 16K, 32K, 64K, and 256K**. **256K** matches
 OpenAI-compatible calls do not send `num_ctx`. A saved profile with no
 context field loads as **32K**. The model caption shows the size (for
 example `32K`). **Think before answering** is Ollama's `think` field for
-this profile only. New profiles start on, matching `qwen3.5`. A saved
-profile that turned thinking off stays off. A profile with no saved value
-thinks. Off skips the reasoning trace so the context budget stays with
-the definition and the kernel transcript. On can be rejected by a model
-that does not think. OpenAI-compatible profiles do not use this switch.
+this profile only, and only when the model lists a thinking capability.
+New profiles start on, matching `qwen3.5`. A saved profile that turned
+thinking off stays off. A profile with no saved value thinks. Off skips
+the reasoning trace so the context budget stays with the definition and
+the kernel transcript. Models such as `qwen2.5-coder:7b` have no thinking
+control; Ask Forth omits the field so Ollama does not return HTTP 400.
+OpenAI-compatible profiles do not use this switch.
 The AskForth header records `Context window: N`, and for an Ollama
 profile `Thinking: on` or `Thinking: off`.
 
@@ -162,9 +171,12 @@ To **fine-tune** a local model for 64Forth style (MLX → Ollama), see repo root
 2a. While **Ask** or **Agent Enhance Reply** is running, click **Stop** (or
     press Escape) to cancel EditForth’s in-flight request. Status shows
     **Stopped.** If a local server keeps generating on its own, unload the
-    model or stop that server separately. If the same paragraph is repeated
-    back to back, Ask Forth stops on its own, keeps the first copy, and sets
-    the status to **Repeated text cut. The first copy was kept.**
+    model or stop that server separately. If the same paragraph or an
+    80-character run is repeated (including wrapped lines in one note), Ask
+    Forth stops on its own, keeps the first copy, and sets the status to
+    **Repeated text cut. The first copy was kept.** Review drops a
+    replacement program after the notes, keeps those notes, and sets the
+    status to **Replacement program dropped. The notes were kept.**
 3. Optionally leave **Include Library context** on (default folder
    **`~/Documents/EditForth/Library/Sample`**; **Library…** to change).  
 4. Optionally leave **Fetch URLs in Prompt** on. If the Prompt contains
@@ -290,7 +302,9 @@ or Ollama embeddings fail, Ask falls back to keyword and the status says so
 For EditForth app / UI / debugger questions, choose the EditForth project root
 (or `Editor/`) so Ask can see Swift sources and Docs. Heavy folders (`.git`,
 `DerivedData`, `finetune`, `Build`, `.build`, `xcuserdata`, `Pods`,
-`node_modules`, model weights) are skipped.
+`node_modules`, model weights) are skipped. Ask Forth session files
+(`AskForth/AskForth-N.fth`) are skipped too, so an earlier review is not
+fed back as Library source.
 
 In addition, when your folder is under **Library**, Ask Forth also searches
 **`System/Reference/`**, which holds plain-text chapters of the **Forth 2012
@@ -411,11 +425,16 @@ that run.
 
 A definition is one job, named as a verb, with `( before -- after )` right
 after the name. Lasting state is a `VARIABLE`. Locals are `{: name :}`.
-Every `IF` and `ELSE` ends with `THEN`. `DO` is `( limit start -- )`:
-`5 0 DO` counts 0 through 4, and `0 n DO` runs once. `?DO` skips when
-start and limit are equal. A word calls itself with `RECURSE`. `UNLOOP`
-only drops the loop parameters. These rules are in the skill files and in
-`AskForth/INSTRUCTIONS.txt`.
+That is the declaration and is complete. Those values are not on the return
+stack. Every `IF` and `ELSE` ends with `THEN`. `DO` is
+`( limit start -- )`: `5 0 DO` counts 0 through 4, and `0 n DO` runs once.
+`?DO` skips when start and limit are equal. A word calls itself with
+`RECURSE`. `UNLOOP` drops the DO limit and index. `EXIT` then pops the
+locals frame. `UNLOOP EXIT` in a word with `{: :}` is correct. Flag a
+`>R` cell that is still on the return stack when a word with `{: :}`
+reaches `EXIT`. These rules are in the skill files and in
+`AskForth/INSTRUCTIONS.txt`. A review writes one short note per issue
+and then stops. Write no note about how a local is declared.
 
 With **Tool agent** on, the model may call `stack_effect` on a definition
 it is about to write, or on a fragment such as `DUP +`. A fragment is one

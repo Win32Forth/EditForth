@@ -5,7 +5,8 @@
 //  Ask-Forth panel state: prompt → local LLM → one AskForth-N.fth session.
 //  Follow-up Asks keep that file. Earlier drafts are line-commented.
 //  Agent Enhance tests the live section. A clean run, or the same kernel error, keeps it.
-//  A repeated paragraph in a streaming reply is cut after the first copy.
+//  A repeated paragraph or in-paragraph 80-character run is cut after the first copy.
+//  Review drops a replacement program that follows the notes.
 //
 
 import Foundation
@@ -22,6 +23,8 @@ final class AIAssistantModel: ObservableObject {
     static let skillKey = "askForthSkill"
     /// Shown when a second copy of the same paragraph was dropped.
     static let repeatedTextStatus = "Repeated text cut. The first copy was kept."
+    /// Review only: a replacement program after the notes was dropped.
+    static let reviewRewriteStatus = "Replacement program dropped. The notes were kept."
 
     @Published var prompt: String = ""
     /// Latest model segment (current Ask or Fix body) — used by Eval Reply and Agent Fix.
@@ -34,6 +37,10 @@ final class AIAssistantModel: ObservableObject {
     /// Set when a repeated block was cut. Later deltas are ignored.
     /// User Stop does not set this, so that cancel still reports "Stopped."
     private var repetitionCut = false
+    /// Set when Review dropped a replacement program after the notes.
+    private var rewriteCut = false
+    /// Skill for the in-flight Ask. Review uses the rewrite clamp.
+    private var inFlightSkill: AskForthSkill?
     private var charsSinceRepeatCheck = 0
     /// When true, Ask / Fix retrieve Library .fth excerpts into the prompt.
     @Published var includeLibraryContext: Bool
@@ -484,7 +491,8 @@ final class AIAssistantModel: ObservableObject {
             ragQuery: userPrompt,
             destination: destination,
             busyStatus: "Asking \(client.providerName) (\(modelName))…",
-            doneStatus: continuing ? "Continued session." : "Done."
+            doneStatus: continuing ? "Continued session." : "Done.",
+            skill: skill
         )
     }
 
@@ -564,7 +572,8 @@ final class AIAssistantModel: ObservableObject {
         ragQuery: String,
         destination: StreamDestination,
         busyStatus: String,
-        doneStatus: String
+        doneStatus: String,
+        skill: AskForthSkill? = nil
     ) {
         guard !isBusy else { return }
 
@@ -584,6 +593,8 @@ final class AIAssistantModel: ObservableObject {
         status = busyStatus
         reply = ""
         repetitionCut = false
+        rewriteCut = false
+        inFlightSkill = skill
         charsSinceRepeatCheck = 0
         sessionSnapshot = nil
         pendingSessionPreface = ""
@@ -836,22 +847,26 @@ final class AIAssistantModel: ObservableObject {
                 }
                 await MainActor.run {
                     let source = text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? self.reply : text
-                    let repeatCut = AskForthSession.cuttingRepeatedBlock(source)
-                    let didCut = repeatCut.didCut || self.repetitionCut
+                    let host = AskForthSession.applyingHostCuts(source, skill: self.inFlightSkill)
+                    let didCut = host.repetition || host.rewrite || self.repetitionCut || self.rewriteCut
                     if Task.isCancelled && !didCut {
                         self.repetitionCut = false
+                        self.rewriteCut = false
                         self.finishInterruptedStream(in: workspace, cancelled: true, error: nil, contextNote: contextNote)
                         return
                     }
                     let body: String
-                    if repeatCut.didCut {
-                        body = repeatCut.text.trimmingCharacters(in: .whitespacesAndNewlines)
-                    } else if self.repetitionCut {
+                    if host.repetition || host.rewrite {
+                        body = host.text.trimmingCharacters(in: .whitespacesAndNewlines)
+                    } else if self.repetitionCut || self.rewriteCut {
                         body = self.reply.trimmingCharacters(in: .whitespacesAndNewlines)
                     } else {
                         body = source.trimmingCharacters(in: .whitespacesAndNewlines)
                     }
+                    let droppedRewrite = host.rewrite || self.rewriteCut
+                    let droppedRepeat = host.repetition || self.repetitionCut
                     self.repetitionCut = false
+                    self.rewriteCut = false
                     if body.isEmpty {
                         let restored = self.sessionSnapshot != nil
                         self.recoverReplyIfEmpty(in: workspace)
@@ -859,9 +874,13 @@ final class AIAssistantModel: ObservableObject {
                         self.pendingSessionPreface = ""
                         self.isBusy = false
                         self.sessionStatusPrefix = ""
-                        self.status = restored
-                            ? "The model returned nothing. The session file was left unchanged."
-                            : "The model returned nothing."
+                        if droppedRewrite {
+                            self.status = Self.reviewRewriteStatus
+                        } else {
+                            self.status = restored
+                                ? "The model returned nothing. The session file was left unchanged."
+                                : "The model returned nothing."
+                        }
                         return
                     }
                     self.commitLiveReply(body, in: workspace)
@@ -869,7 +888,14 @@ final class AIAssistantModel: ObservableObject {
                     self.pendingSessionPreface = ""
                     self.isBusy = false
                     let fileNote = self.askOutputFileName.map { " · \($0)" } ?? ""
-                    let lead = didCut ? Self.repeatedTextStatus : doneStatus
+                    let lead: String
+                    if droppedRewrite {
+                        lead = Self.reviewRewriteStatus
+                    } else if droppedRepeat || didCut {
+                        lead = Self.repeatedTextStatus
+                    } else {
+                        lead = doneStatus
+                    }
                     self.status = self.sessionStatusPrefix + lead + fileNote + contextNote
                     self.sessionStatusPrefix = ""
                 }
@@ -888,22 +914,26 @@ final class AIAssistantModel: ObservableObject {
         attachJob(job)
     }
 
-    /// Append one streamed piece. A second copy of the same paragraph cancels
-    /// the job and keeps the reply through the first copy. Later pieces are ignored.
-    /// User Stop leaves `repetitionCut` false, so that path still reports "Stopped."
+    /// Append one streamed piece. A second copy of the same paragraph, a reused
+    /// 80-character run (including one wrapped inside a paragraph), or a second
+    /// `path:line` heading cancels the job and keeps the reply through the first
+    /// copy. Review also cancels when a replacement program starts after the
+    /// notes. Later pieces are ignored.
+    /// User Stop leaves the cut flags false, so that path still reports "Stopped."
     private func acceptStreamDelta(_ delta: String, in workspace: WorkspaceModel) {
-        guard !repetitionCut else { return }
+        guard !repetitionCut && !rewriteCut else { return }
         guard !delta.isEmpty else { return }
         reply += delta
         charsSinceRepeatCheck += delta.count
         let atBoundary = delta.contains("\n") || delta.contains("\r") || delta.count >= 40
         if atBoundary || charsSinceRepeatCheck >= 40 {
             charsSinceRepeatCheck = 0
-            let cut = AskForthSession.cuttingRepeatedBlock(reply)
-            if cut.didCut {
-                reply = cut.text
+            let host = AskForthSession.applyingHostCuts(reply, skill: inFlightSkill)
+            if host.repetition || host.rewrite {
+                reply = host.text
                 writeLiveStreamBody(reply, in: workspace, closeParens: false)
-                repetitionCut = true
+                if host.repetition { repetitionCut = true }
+                if host.rewrite { rewriteCut = true }
                 activeJob?.cancel()
                 return
             }
@@ -1591,8 +1621,10 @@ final class AIAssistantModel: ObservableObject {
         error: Error?,
         contextNote: String = ""
     ) {
-        let cut = repetitionCut
+        let cutRepeat = repetitionCut
+        let cutRewrite = rewriteCut
         repetitionCut = false
+        rewriteCut = false
         charsSinceRepeatCheck = 0
         if reply.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
             recoverReplyIfEmpty(in: workspace)
@@ -1602,9 +1634,10 @@ final class AIAssistantModel: ObservableObject {
         askStreamBodyStart = nil
         pendingSessionPreface = ""
         isBusy = false
-        if cut {
+        if cutRewrite || cutRepeat {
             let fileNote = askOutputFileName.map { " · \($0)" } ?? ""
-            status = sessionStatusPrefix + Self.repeatedTextStatus + fileNote + contextNote
+            let lead = cutRewrite ? Self.reviewRewriteStatus : Self.repeatedTextStatus
+            status = sessionStatusPrefix + lead + fileNote + contextNote
             sessionStatusPrefix = ""
             return
         }
@@ -1617,7 +1650,7 @@ final class AIAssistantModel: ObservableObject {
         }
     }
 
-    private static func systemPrompt(fileName: String?, continuing: Bool) -> String {
+    nonisolated static func systemPrompt(fileName: String?, continuing: Bool) -> String {
         var lines = [
             "You are a Forth programming assistant for EditForth / 64Forth (ANS-style ITC Forth on Apple Silicon).",
             "Prefer idiomatic Forth: clear stack comments ( a b -- c ), short words, and explanations that match classic Forth style.",
@@ -1625,7 +1658,7 @@ final class AIAssistantModel: ObservableObject {
             "Never invent ANS or 64Forth word names, stack effects, or APIs. If you are unsure, say so and suggest looking in System/Reference or forth-standard.org.",
             "Stack comments must match real argument order (e.g. c-addr u for strings, not a single invented string cell).",
             ForthStackEffect.promptRule,
-            "One job per word, named as a verb, with the stack comment right after the name. Do not hold a tower of values across a long word; lasting state is a VARIABLE. Locals are {: name :}. Every IF and ELSE ends with THEN. DO is ( limit start -- ): 5 0 DO counts 0 through 4, and 0 n DO runs once. ?DO skips when start and limit are equal. A word calls itself with RECURSE. UNLOOP only drops the loop parameters; do not use it with locals.",
+            "One job per word, named as a verb, with the stack comment right after the name. Do not hold a tower of values across a long word; lasting state is a VARIABLE. Locals are {: name :}. That is the declaration and is complete, and those values are not on the return stack. Write no note about how a local is declared. Every IF and ELSE ends with THEN. DO is ( limit start -- ): 5 0 DO counts 0 through 4, and 0 n DO runs once. ?DO skips when start and limit are equal. A word calls itself with RECURSE. UNLOOP drops the DO limit and index. EXIT then pops the locals frame. UNLOOP EXIT in a word with {: :} is correct. Flag a >R cell that is still on the return stack when a word with {: :} reaches EXIT.",
             "When you write Forth, put it in one ```forth fence and then stop. Do not add a second program or another fence. If an agent transcript repeats an error already reported, name that error and stop.",
             "Line comments use one backslash and run to the end of the line. Never start a word with \\\\, \\S, or \\\\S. Those swallow or stop the rest of an INCLUDE. Close every ( comment with ). Do not wrap Forth to a fixed column width.",
             "Be concise."
@@ -1640,7 +1673,7 @@ final class AIAssistantModel: ObservableObject {
     }
 
     /// Extra system rules after Library search (Phase 3 grounding).
-    private static func libraryGroundingAddon(searched: Bool, hasHits: Bool) -> String {
+    nonisolated static func libraryGroundingAddon(searched: Bool, hasHits: Bool) -> String {
         guard searched else { return "" }
         if hasHits {
             return """
@@ -1651,6 +1684,7 @@ final class AIAssistantModel: ObservableObject {
             If the user asks for something not supported by the Library excerpts, say “Not found in the provided Library context” (or similar) for that part, and label any extra suggestion clearly as unverified.
             When citing, mention path:line from the Library headers when helpful.
             If a Stack model block is present, its comments override Library excerpts for those definitions.
+            Locals are {: name :}. That is complete. Those values are not on the return stack. Write no note about how a local is declared. UNLOOP drops the DO limit and index. EXIT then pops the locals frame. UNLOOP EXIT in a word with {: :} is correct. A word that already has {: name :} and UNLOOP EXIT needs no locals note.
             """
         }
         return """
@@ -1661,15 +1695,16 @@ final class AIAssistantModel: ObservableObject {
             """
     }
 
-    private static let libraryUserReminderWithHits = """
+    nonisolated static let libraryUserReminderWithHits = """
     Instructions for this answer:
     - Use the Library context above as the source of truth for word names and stack effects.
+    - Locals declared with {: name :} are complete and are not on the return stack. Write no note about how a local is declared. UNLOOP drops the DO limit and index. EXIT then pops the locals frame. UNLOOP EXIT in a word with {: :} is correct. A word that already has {: name :} and UNLOOP EXIT needs no locals note.
     - If a Stack model block is present, its comments override Library excerpts for those definitions.
     - If a needed fact is missing from that context, say it is not in the provided sources instead of inventing it.
     - Put loadable Forth in a ```forth block when you provide code.
     """
 
-    private static let libraryUserReminderNoHits = """
+    nonisolated static let libraryUserReminderNoHits = """
     Instructions for this answer:
     - Library search found no excerpts for this prompt.
     - If a Stack model block is present, its comments override Library excerpts for those definitions.

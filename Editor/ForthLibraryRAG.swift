@@ -60,7 +60,10 @@ enum ForthLibraryRAG {
         // EditForth / Xcode project trees (safe to point Library… at the repo root)
         "finetune", "Build", "build", ".build", "xcuserdata",
         "Pods", "node_modules", "models", "adapters", "fused_model",
+        // Session files (AskForth-N.fth) are prior reviews, not Library source.
+        "AskForth",
     ]
+
     static let sourceExtensions: Set<String> = [
         "fth", "fs", "4th", "f", "txt",
         "md", "swift",

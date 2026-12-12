@@ -37,7 +37,10 @@ enum AskForthSkill: String, CaseIterable, Identifiable {
             Name each word, give its stack effect ( before -- after ), and say what it does in a few lines.
             Copy a stack comment marked copy. If a comment is marked not inferred, say so. Do not invent a different comment.
             When Library context is present, use it. If a word is not in that context, say so.
-            Flag a tower of stack values, an IF without THEN, a counted loop with limit and start reversed, a word that calls its own name instead of RECURSE, and UNLOOP used with locals.
+            Flag a tower of stack values, an IF without THEN, a counted loop with limit and start reversed, and a word that calls its own name instead of RECURSE.
+            {: name :} is the declaration and is complete. Those values are not on the return stack. Write no note about how a local is declared.
+            UNLOOP drops the DO limit and index. EXIT then pops the locals frame. UNLOOP EXIT in a word with {: :} is correct.
+            Flag a >R cell that is still on the return stack when a word with {: :} reaches EXIT.
             DO is ( limit start -- ). 5 0 DO counts 0 through 4. 0 n DO runs once.
             A short example belongs in a line comment, not as a new definition to INCLUDE.
             """
@@ -52,7 +55,7 @@ enum AskForthSkill: String, CaseIterable, Identifiable {
             Every IF and ELSE ends with THEN. A semicolon does not close IF.
             DO is ( limit start -- ). 5 0 DO counts 0 through 4. 0 n DO runs once. ?DO skips when start and limit are equal.
             A word calls itself with RECURSE. Its own name is not available until the semicolon.
-            UNLOOP only drops the loop parameters. Do not use it with locals.
+            UNLOOP drops the DO limit and index. EXIT then pops the locals frame. UNLOOP EXIT in a word with {: :} is correct. {: name :} is the declaration and is complete. Those values are not on the return stack.
             Strings are S" ( c-addr u ) or ." text". A bare quote is not a string.
             Put the definitions in one ```forth fence. Keep prose short and outside the fence.
             Match System/Reference and Sample when they were provided.
@@ -61,11 +64,13 @@ enum AskForthSkill: String, CaseIterable, Identifiable {
             return """
             Review the reference file. Do not rewrite it and do not emit a replacement program.
             Comment on stack effects, undefined words, and control flow.
-            Copy a stack comment marked copy. If a comment is marked not inferred, say so. Do not invent a different comment.
-            Flag a tower of stack values, an IF without THEN, a counted loop with limit and start reversed, a self-call by name instead of RECURSE, and UNLOOP used with locals.
+            Copy the ( before -- after ) from a line marked copy. Copy is only that stack comment, not a pass on control flow. If a comment is marked not inferred, say so. Do not invent a different comment.
+            Flag a tower of stack values, an IF without THEN, a counted loop with limit and start reversed, and a self-call by name instead of RECURSE.
+            {: name :} is the declaration and is complete. Those values are not on the return stack. Write no note about how a local is declared.
+            UNLOOP drops the DO limit and index. EXIT then pops the locals frame. UNLOOP EXIT in a word with {: :} is correct. Write no note about UNLOOP EXIT or LEAVE. A word that already has {: name :} and UNLOOP EXIT needs no locals note.
+            Flag a >R cell that is still on the return stack when a word with {: :} reaches EXIT.
             DO is ( limit start -- ). 5 0 DO counts 0 through 4. 0 n DO runs once. ?DO skips when start and limit are equal.
-            Cite path:line when a line number is available.
-            Put the notes in the Ask Forth reply as line comments.
+            Cite path:line when a line number is available. One short note per issue. Then stop.
             """
         case .port:
             return """
@@ -75,7 +80,7 @@ enum AskForthSkill: String, CaseIterable, Identifiable {
             Put ( before -- after ) right after the name. Copy a Stack model comment marked copy. A line marked not inferred stays not inferred.
             Do not hold a tower of values across a long word. Lasting state is a VARIABLE. Locals are {: name :}.
             Every IF and ELSE ends with THEN. DO is ( limit start -- ). 5 0 DO counts 0 through 4. 0 n DO runs once.
-            A word calls itself with RECURSE. UNLOOP only drops the loop parameters. Do not use it with locals.
+            A word calls itself with RECURSE. UNLOOP drops the DO limit and index. EXIT then pops the locals frame. UNLOOP EXIT in a word with {: :} is correct. {: name :} is the declaration and is complete. Those values are not on the return stack.
             After boot the search order is FORTH FORTH.
             Name any word you could not map. Do not invent a word name to fill the gap.
             Return loadable Forth in a ```forth fence.
@@ -135,12 +140,13 @@ enum AskForthSession {
     - Put loadable Forth in one ```forth fence and then stop. If the same kernel error comes back, report that error and stop.
     - Never write the reference file. The reply belongs in the Ask Forth session.
     - One job per word. Name it as a verb. Put ( before -- after ) right after the name.
-    - When a Stack model block is present, copy a comment marked copy. A line marked not inferred stays not inferred.
-    - Do not hold a tower of values across a long word. Lasting state is a VARIABLE. Locals are {: name :}.
+    - When a Stack model block is present, copy the ( before -- after ) from a line marked copy. Copy is only that stack comment, not a pass on control flow. A line marked not inferred stays not inferred.
+    - Do not hold a tower of values across a long word. Lasting state is a VARIABLE. Locals are {: name :}. That is the declaration and is complete. Those values are not on the return stack.
     - Every IF and ELSE ends with THEN. A semicolon does not close IF.
     - DO is ( limit start -- ). 5 0 DO counts 0 through 4. 0 n DO runs once. ?DO skips when start and limit are equal.
     - A word calls itself with RECURSE. Its own name is not available until the semicolon.
-    - UNLOOP only drops the loop parameters. Do not use it with locals.
+    - UNLOOP drops the DO limit and index. EXIT then pops the locals frame. UNLOOP EXIT in a word with {: :} is correct.
+    - Flag a >R cell that is still on the return stack when a word with {: :} reaches EXIT.
     - Strings are S" ( c-addr u ) or ." text". A bare quote is not a string.
     """
 
@@ -899,7 +905,7 @@ enum AskForthSession {
         return (note + String(text.suffix(cap)), true)
     }
 
-    private static func clipHead(_ text: String, cap: Int, note: String) -> (text: String, clipped: Bool) {
+    static func clipHead(_ text: String, cap: Int, note: String) -> (text: String, clipped: Bool) {
         if text.count <= cap { return (text, false) }
         return (String(text.prefix(cap)) + note, true)
     }
@@ -1163,9 +1169,13 @@ enum AskForthSession {
         return text + " )"
     }
 
-    /// Drop a second adjacent copy of the same block (about a paragraph, at least
-    /// `minimum` characters). A still-growing prefix of that copy is left alone.
-    /// Short repeats such as `DUP DUP` stay. The kept text ends at the first copy.
+    /// Drop a second copy of the same block (about a paragraph, at least
+    /// `minimum` characters). Adjacent copies, a later copy after other text,
+    /// a later paragraph that reuses an 80-character run, a second
+    /// `path:line` review heading, and an 80-character run that repeats
+    /// inside one paragraph (including wrapped lines) all count. A still-growing
+    /// prefix of a copy is left alone. Short repeats such as `DUP DUP` stay.
+    /// The kept text ends at the first copy.
     static func cuttingRepeatedBlock(_ text: String, minimum: Int = 80) -> (text: String, didCut: Bool) {
         guard minimum > 0, text.count >= minimum * 2 else { return (text, false) }
         var current = normalizeNewlines(text)
@@ -1184,6 +1194,190 @@ enum AskForthSession {
         return (current, true)
     }
 
+    /// Repeat cut for every skill. Review also drops a replacement program
+    /// that follows the notes (a markdown fence or a colon definition with a
+    /// Forth body). Word and Port keep that Forth.
+    static func applyingHostCuts(
+        _ text: String,
+        skill: AskForthSkill?
+    ) -> (text: String, repetition: Bool, rewrite: Bool) {
+        let repeatCut = cuttingRepeatedBlock(text)
+        var current = repeatCut.didCut ? repeatCut.text : text
+        var rewrite = false
+        if skill == .review {
+            let rw = cuttingReviewRewrite(current)
+            if rw.didCut {
+                current = rw.text
+                rewrite = true
+            }
+        }
+        return (current, repeatCut.didCut, rewrite)
+    }
+
+    /// Drop a replacement program after the notes. A ``` fence or a colon
+    /// definition with a Forth body is a replacement. Stack-model citation
+    /// lines (`— copy`, `not inferred`) stay. A reply that is only Forth is
+    /// left alone; cutting would leave the live section empty. Call only
+    /// for Review.
+    static func cuttingReviewRewrite(_ text: String) -> (text: String, didCut: Bool) {
+        let current = normalizeNewlines(text)
+        guard let offset = reviewRewriteOffset(in: current) else { return (text, false) }
+        guard offset >= 0, offset <= current.count else { return (text, false) }
+        let end = current.index(current.startIndex, offsetBy: offset)
+        let kept = trimTrailingWhitespace(String(current[..<end]))
+        if kept.isEmpty { return (text, false) }
+        if kept.count >= trimTrailingWhitespace(current).count { return (text, false) }
+        return (kept, true)
+    }
+
+    private static func reviewRewriteOffset(in text: String) -> Int? {
+        let lines = indexedLines(text)
+        var i = 0
+        while i < lines.count {
+            let line = lines[i]
+            if isMarkdownFence(line.text) {
+                return line.offset
+            }
+            if isColonDefinitionLine(line.text) {
+                if colonLineHasSameLineBody(line.text) {
+                    return line.offset
+                }
+                if let next = nextNonemptyLine(lines, after: i), isIndentedForthBody(next.text) {
+                    // Keep a stack-model citation; the replacement starts at the body.
+                    return isStackModelCitation(line.text) ? next.offset : line.offset
+                }
+            }
+            i += 1
+        }
+        return nil
+    }
+
+    private static func nextNonemptyLine(_ lines: [IndexedLine], after index: Int) -> IndexedLine? {
+        var i = index + 1
+        while i < lines.count {
+            if !lines[i].text.trimmingCharacters(in: .whitespaces).isEmpty {
+                return lines[i]
+            }
+            i += 1
+        }
+        return nil
+    }
+
+    private static func isMarkdownFence(_ line: String) -> Bool {
+        let t = line.trimmingCharacters(in: .whitespaces)
+        guard t.hasPrefix("```") else { return false }
+        let tag = t.dropFirst(3).trimmingCharacters(in: .whitespaces).lowercased()
+        return tag.isEmpty || tag.allSatisfy { $0.isLetter || $0.isNumber || $0 == "-" || $0 == "_" }
+    }
+
+    private static func isColonDefinitionLine(_ line: String) -> Bool {
+        colonDefinitionName(line) != nil
+    }
+
+    private static func colonDefinitionName(_ line: String) -> String? {
+        let t = line.trimmingCharacters(in: .whitespaces)
+        guard t.hasPrefix(": ") else { return nil }
+        let rest = t.dropFirst(2).trimmingCharacters(in: .whitespaces)
+        guard let name = rest.split(whereSeparator: \.isWhitespace).first, !name.isEmpty else {
+            return nil
+        }
+        return String(name)
+    }
+
+    private static func isStackModelCitation(_ line: String) -> Bool {
+        let t = line.trimmingCharacters(in: .whitespaces)
+        guard isColonDefinitionLine(t) else { return false }
+        if t.contains("\u{2014}") || t.contains("\u{2013}") { return true }
+        let lower = t.lowercased()
+        if lower.contains("not inferred") { return true }
+        if lower.contains(" copy;") || lower.contains(" copy:") { return true }
+        if lower.hasSuffix(" copy") { return true }
+        if lower.contains(" traced (") || lower.contains(" traced(") { return true }
+        return false
+    }
+
+    private static func colonLineHasSameLineBody(_ line: String) -> Bool {
+        if isStackModelCitation(line) { return false }
+        guard let name = colonDefinitionName(line) else { return false }
+        var rest = line.trimmingCharacters(in: .whitespaces)
+        rest = String(rest.dropFirst(2).trimmingCharacters(in: .whitespaces))
+        if rest.hasPrefix(name) {
+            rest = String(rest.dropFirst(name.count))
+        }
+        rest = rest.trimmingCharacters(in: .whitespaces)
+        if rest.hasPrefix("("), let close = rest.firstIndex(of: ")") {
+            rest = String(rest[rest.index(after: close)...]).trimmingCharacters(in: .whitespaces)
+        }
+        if rest.isEmpty { return false }
+        if isStackModelCitation(": x " + rest) { return false }
+        return isForthCode(rest)
+    }
+
+    /// Indented line whose tokens are Forth, not an English note.
+    private static func isIndentedForthBody(_ line: String) -> Bool {
+        guard let first = line.first, first == " " || first == "\t" else { return false }
+        let t = line.trimmingCharacters(in: .whitespaces)
+        guard !t.isEmpty else { return false }
+        if t.hasPrefix("\\") || t.hasPrefix(";") || t.hasPrefix("#") { return false }
+        if t.hasPrefix("**") || t.hasPrefix("- ") || t.hasPrefix("* ") { return false }
+        if isMarkdownFence(t) || isColonDefinitionLine(t) { return false }
+        if citationHeadingKey(t) != nil { return false }
+        return isForthCode(t)
+    }
+
+    private static let forthKeywords: Set<String> = [
+        "if", "then", "else", "do", "?do", "loop", "+loop",
+        "begin", "until", "while", "repeat", "again",
+        "exit", "unloop", "leave", "recurse",
+        "dup", "drop", "swap", "over", "rot", "nip", "tuck", "pick", "roll",
+        "2dup", "2drop", "2swap",
+        "and", "or", "xor", "invert", "mod", "abs", "min", "max", "negate",
+        "lshift", "rshift",
+        "create", "allot", "variable", "constant", "value", "to", "immediate",
+        "does>", "include", "require",
+        "emit", "cr", "space", "spaces", "type", "key", "accept",
+        "i", "j",
+        "here", "align", "aligned", "cells", "cell+", "chars", "char+",
+        "s\"", ".\"",
+        "true", "false",
+    ]
+
+    /// Tokens that look like Forth, not English. A `\\` comment is stripped.
+    private static func isForthCode(_ text: String) -> Bool {
+        var s = text.trimmingCharacters(in: .whitespaces)
+        if s.isEmpty { return false }
+        if s.hasPrefix("\\") { return false }
+        if let r = s.range(of: " \\") {
+            s = String(s[..<r.lowerBound]).trimmingCharacters(in: .whitespaces)
+        }
+        if s.isEmpty { return false }
+        let tokens = s.split(whereSeparator: \.isWhitespace).map(String.init)
+        guard !tokens.isEmpty else { return false }
+        return tokens.allSatisfy(isForthToken)
+    }
+
+    private static func isForthToken(_ raw: String) -> Bool {
+        let tok = raw
+        if tok.isEmpty { return true }
+        let lower = tok.lowercased()
+        if forthKeywords.contains(lower) { return true }
+        if Int(tok) != nil { return true }
+        if tok.hasPrefix("$"), tok.count > 1 { return true }
+        if tok.hasPrefix("(") { return true }
+        if tok == ")" || tok == ";" || tok == ":" { return true }
+        if tok == "{:" || tok == ":}" { return true }
+        let symbols = CharacterSet(charactersIn: "+-*/=<>@!?.:;,[]{}#'`\"\\")
+        if tok.unicodeScalars.allSatisfy({ symbols.contains($0) }) { return true }
+        if tok.contains(where: \.isNumber),
+           tok.allSatisfy({ $0.isNumber || "+-*=<>./".contains($0) }) {
+            return true
+        }
+        if tok.count <= 4 { return true }
+        let letters = tok.filter(\.isLetter)
+        if !letters.isEmpty && letters.allSatisfy({ $0.isUppercase }) { return true }
+        return false
+    }
+
     private struct IndexedLine {
         var offset: Int
         var text: String
@@ -1198,6 +1392,11 @@ enum AskForthSession {
             if best == nil || offset < best! { best = offset }
         }
         consider(paragraphRepeatOffset(lines: lines, minimum: minimum))
+        consider(sharedParagraphRunOffset(lines: lines, minimum: minimum))
+        consider(inParagraphRepeatOffset(in: text, lines: lines, minimum: minimum))
+        if let heading = citationHeadingRepeatOffset(lines: lines), heading > 0 {
+            if best == nil || heading < best! { best = heading }
+        }
         consider(lineBlockRepeatOffset(lines: lines, minimum: minimum))
         for line in lines where line.text.count >= minimum * 2 {
             consider(sameLineRepeatOffset(line, minimum: minimum))
@@ -1206,12 +1405,40 @@ enum AskForthSession {
     }
 
     /// Blank-line paragraphs. Comparison collapses whitespace, so a wrapped
-    /// copy still matches the first one.
+    /// copy still matches the first one. A later copy after other text counts.
     private static func paragraphRepeatOffset(lines: [IndexedLine], minimum: Int) -> Int? {
-        struct Para {
-            var offset: Int
-            var collapsed: String
+        let paras = paragraphs(from: lines)
+        guard paras.count >= 2 else { return nil }
+        for j in 1..<paras.count {
+            for i in 0..<j {
+                if paras[i].collapsed.count >= minimum && paras[i].collapsed == paras[j].collapsed {
+                    return paras[j].offset
+                }
+            }
         }
+        return nil
+    }
+
+    /// A later paragraph that reuses an 80-character run from an earlier one.
+    private static func sharedParagraphRunOffset(lines: [IndexedLine], minimum: Int) -> Int? {
+        let paras = paragraphs(from: lines)
+        guard paras.count >= 2 else { return nil }
+        for j in 1..<paras.count {
+            for i in 0..<j {
+                if hasSharedRun(paras[i].collapsed, paras[j].collapsed, minimum: minimum) {
+                    return paras[j].offset
+                }
+            }
+        }
+        return nil
+    }
+
+    private struct Para {
+        var offset: Int
+        var collapsed: String
+    }
+
+    private static func paragraphs(from lines: [IndexedLine]) -> [Para] {
         var paras: [Para] = []
         var start: Int?
         var parts: [String] = []
@@ -1235,14 +1462,167 @@ enum AskForthSession {
             }
         }
         flush()
-        guard paras.count >= 2 else { return nil }
-        for i in 0..<(paras.count - 1) {
-            let item = paras[i]
-            if item.collapsed.count >= minimum && item.collapsed == paras[i + 1].collapsed {
-                return paras[i + 1].offset
+        return paras
+    }
+
+    private static func hasSharedRun(_ a: String, _ b: String, minimum: Int) -> Bool {
+        guard a.count >= minimum, b.count >= minimum, a != b else { return false }
+        let (short, long) = a.count <= b.count ? (a, b) : (b, a)
+        // A still-growing copy is a prefix of the first paragraph. Leave it.
+        if long.hasPrefix(short) { return false }
+        if long.contains(short) { return true }
+        var index = short.startIndex
+        var windows = 0
+        while short.distance(from: index, to: short.endIndex) >= minimum {
+            let end = short.index(index, offsetBy: minimum)
+            if long.contains(short[index..<end]) { return true }
+            windows += 1
+            if windows >= 400 { return false }
+            index = short.index(after: index)
+        }
+        return false
+    }
+
+    /// An 80-character run that repeats inside one paragraph after wrapping.
+    /// Comparison collapses whitespace so a wrapped copy still matches.
+    /// The cut is the original offset of the second copy.
+    private static func inParagraphRepeatOffset(in text: String, lines: [IndexedLine], minimum: Int) -> Int? {
+        var best: Int?
+        var startIdx: Int?
+        var lastIdx: Int?
+        func flush() {
+            defer {
+                startIdx = nil
+                lastIdx = nil
+            }
+            guard let startIdx, let lastIdx else { return }
+            let start = lines[startIdx].offset
+            let end = lines[lastIdx].offset + lines[lastIdx].text.count
+            guard end - start >= minimum * 2 else { return }
+            guard let s = text.index(text.startIndex, offsetBy: start, limitedBy: text.endIndex),
+                  let e = text.index(text.startIndex, offsetBy: end, limitedBy: text.endIndex) else { return }
+            let mapped = collapseMapping(String(text[s..<e]), base: start)
+            guard mapped.chars.count >= minimum * 2 else { return }
+            if let cut = firstRepeatedWindow(mapped.chars, origins: mapped.origins, minimum: minimum) {
+                if best == nil || cut < best! { best = cut }
             }
         }
+        for (idx, line) in lines.enumerated() {
+            if line.collapsed.isEmpty {
+                flush()
+            } else {
+                if startIdx == nil { startIdx = idx }
+                lastIdx = idx
+            }
+        }
+        flush()
+        return best
+    }
+
+    private struct CollapsedMap {
+        var chars: [Character]
+        var origins: [Int]
+    }
+
+    private static func collapseMapping(_ text: String, base: Int) -> CollapsedMap {
+        var chars: [Character] = []
+        var origins: [Int] = []
+        var pendingSpace = false
+        var pendingOrigin = 0
+        var offset = base
+        for char in text {
+            if char.isWhitespace {
+                if !pendingSpace {
+                    pendingSpace = true
+                    pendingOrigin = offset
+                }
+            } else {
+                if pendingSpace && !chars.isEmpty {
+                    chars.append(" ")
+                    origins.append(pendingOrigin)
+                }
+                pendingSpace = false
+                chars.append(char)
+                origins.append(offset)
+            }
+            offset += 1
+        }
+        return CollapsedMap(chars: chars, origins: origins)
+    }
+
+    /// Earliest non-overlapping 80-character window that appears twice.
+    /// A still-growing second copy is left until it reaches `minimum`.
+    private static func firstRepeatedWindow(_ chars: [Character], origins: [Int], minimum: Int) -> Int? {
+        let n = chars.count
+        guard n >= minimum * 2, origins.count == n else { return nil }
+        let codes = chars.map { Int($0.unicodeScalars.first?.value ?? 0) }
+        let hashBase = 257
+        var power = 1
+        for _ in 1..<minimum {
+            power = power &* hashBase
+        }
+        var hash = 0
+        for i in 0..<minimum {
+            hash = hash &* hashBase &+ codes[i]
+        }
+        var seen: [Int: Int] = [hash: 0]
+        var i = 1
+        let limit = n - minimum
+        while i <= limit {
+            hash = (hash &- codes[i - 1] &* power) &* hashBase &+ codes[i + minimum - 1]
+            if let first = seen[hash], i >= first + minimum, windowsEqual(chars, first, i, minimum) {
+                return origins[i]
+            }
+            if seen[hash] == nil {
+                seen[hash] = i
+            }
+            i += 1
+            if i > 50_000 { break }
+        }
         return nil
+    }
+
+    private static func windowsEqual(_ chars: [Character], _ a: Int, _ b: Int, _ length: Int) -> Bool {
+        for k in 0..<length where chars[a + k] != chars[b + k] {
+            return false
+        }
+        return true
+    }
+
+    /// A second `path:line` heading for the same site (`\ `, `; / `, or bare).
+    private static func citationHeadingRepeatOffset(lines: [IndexedLine]) -> Int? {
+        var seen: Set<String> = []
+        for line in lines {
+            guard let key = citationHeadingKey(line.text) else { continue }
+            if seen.contains(key) { return line.offset }
+            seen.insert(key)
+        }
+        return nil
+    }
+
+    private static func citationHeadingKey(_ line: String) -> String? {
+        let trimmed = line.trimmingCharacters(in: .whitespaces)
+        guard !trimmed.isEmpty else { return nil }
+        var rest = trimmed
+        if rest.hasPrefix("; /") {
+            rest.removeFirst(3)
+        } else if rest.hasPrefix("\\") {
+            rest.removeFirst()
+        }
+        rest = rest.trimmingCharacters(in: .whitespaces)
+        return pathLineKey(rest)
+    }
+
+    /// `demo-review.fth:21` with or without a `\ ` / `; / ` prefix.
+    private static func pathLineKey(_ rest: String) -> String? {
+        guard let colon = rest.lastIndex(of: ":") else { return nil }
+        let path = rest[..<colon]
+        let number = rest[rest.index(after: colon)...]
+        guard !path.isEmpty, !path.contains(" "), path.contains("."),
+              !number.isEmpty, number.allSatisfy(\.isNumber) else {
+            return nil
+        }
+        return String(path) + ":" + String(number)
     }
 
     /// Adjacent line groups with no blank line between the copies.
@@ -1745,14 +2125,34 @@ enum AskForthSessionTestMain {
             AskForthSkill.word.builtin.contains("not inferred")
                 && AskForthSkill.word.builtin.contains("RECURSE")
                 && AskForthSkill.word.builtin.contains("{: name :}")
+                && AskForthSkill.word.builtin.contains("is complete")
+                && !AskForthSkill.word.builtin.contains("(LOCAL)")
+                && AskForthSkill.word.builtin.contains("pops the locals frame")
                 && !AskForthSkill.word.builtin.contains("{ a b }")
+                && !AskForthSkill.word.builtin.contains("Do not use it with locals")
+        )
+        check(
+            "review locals",
+            AskForthSkill.review.builtin.contains("{: name :}")
+                && AskForthSkill.review.builtin.contains("not on the return stack")
+                && AskForthSkill.review.builtin.contains("Write no note about how a local is declared")
+                && AskForthSkill.review.builtin.contains("pops the locals frame")
+                && AskForthSkill.review.builtin.contains("needs no locals note")
+                && AskForthSkill.review.builtin.contains("not a pass on control flow")
+                && !AskForthSkill.review.builtin.contains("(LOCAL)")
+                && AskForthSkill.review.builtin.contains("Then stop")
+                && !AskForthSkill.review.builtin.contains("UNLOOP used with locals")
         )
         check(
             "instructions craft",
             AskForthSession.defaultInstructions.contains("0 n DO runs once")
                 && AskForthSession.defaultInstructions.contains("not inferred")
                 && AskForthSession.defaultInstructions.contains("fence and then stop")
+                && AskForthSession.defaultInstructions.contains("not on the return stack")
+                && AskForthSession.defaultInstructions.contains("is complete")
+                && !AskForthSession.defaultInstructions.contains("(LOCAL)")
                 && !AskForthSession.defaultInstructions.contains("{ a b }")
+                && !AskForthSession.defaultInstructions.contains("Do not use it with locals")
         )
 
         let dupLine = ": STEP ( n -- n ) DUP DUP 1+ ;"
@@ -1791,7 +2191,6 @@ enum AskForthSessionTestMain {
         """
         let review = [note1, note2, note3, note4, loopPara, loopPara, String(loopPara.prefix(24))].joined(separator: "\n\n")
         let reviewCut = AskForthSession.cuttingRepeatedBlock(review)
-        let localCount = reviewCut.text.components(separatedBy: "(LOCAL)").count - 1
         check("review repeat cut", reviewCut.didCut, reviewCut.text)
         check(
             "keeps the four notes",
@@ -1801,7 +2200,205 @@ enum AskForthSessionTestMain {
                 && reviewCut.text.contains("drops the loop"),
             reviewCut.text
         )
-        check("keeps one local note", localCount == 2, "count \(localCount)")
+        check("drops the second heading", !reviewCut.text.contains("(LOCAL)"), reviewCut.text)
+
+        let middle = "WALK should use RECURSE because the name is not visible until the semicolon."
+        let skipped = AskForthSession.cuttingRepeatedBlock(loopBlock + "\n\n" + middle + "\n\n" + loopBlock)
+        check(
+            "non-adjacent paragraph",
+            skipped.didCut
+                && skipped.text.hasPrefix(loopBlock)
+                && skipped.text.contains(middle)
+                && skipped.text.components(separatedBy: loopBlock).count == 2,
+            skipped.text
+        )
+
+        let protocolRun = "According to Reference/Forth-2012-locals.txt:41, locals must be declared using (LOCAL) messages during compilation."
+        check("protocol run is long", protocolRun.count >= 80, "\(protocolRun.count)")
+        let firstLocal = "SCAN uses a local n but does not declare it using (LOCAL). " + protocolRun + " However, the code uses {: n :}."
+        let ramble = String(repeating: "UNLOOP EXIT drops the loop parameters and then leaves the word. ", count: 6)
+        let thirdLocal = "The SCAN word uses a local n but does not declare it using (LOCAL). " + protocolRun + " However, the code uses {: n :"
+        let shared = firstLocal + "\n\n" + ramble + "\n\n" + thirdLocal
+        let sharedCut = AskForthSession.cuttingRepeatedBlock(shared)
+        check("shared run cut", sharedCut.didCut && sharedCut.text.hasPrefix(firstLocal) && !sharedCut.text.contains(thirdLocal.prefix(40)), sharedCut.text)
+
+        let headed = """
+        \\ demo-review.fth:4
+        SUM-UP uses 0 5 DO. DO is ( limit start -- ), so this counted loop is reversed.
+
+        \\ demo-review.fth:21
+        SCAN uses {: n :}.
+
+        \\ demo-review.fth:21
+        SCAN uses UNLOOP EXIT inside a loop with locals.
+        """
+        let headedCut = AskForthSession.cuttingRepeatedBlock(headed)
+        check("heading repeat cut", headedCut.didCut && headedCut.text.contains("SCAN uses {: n :}") && !headedCut.text.contains("UNLOOP EXIT inside"), headedCut.text)
+
+        let bareHeaded = """
+        demo-review.fth:4
+        SUM-UP uses 0 5 DO. DO is ( limit start -- ), so this counted loop is reversed.
+
+        demo-review.fth:21
+        SCAN uses {: n :}. That declaration is complete.
+
+        demo-review.fth:21
+        SCAN uses UNLOOP EXIT inside a loop with locals.
+        """
+        let bareCut = AskForthSession.cuttingRepeatedBlock(bareHeaded)
+        check("bare heading repeat cut", bareCut.didCut && bareCut.text.contains("SCAN uses {: n :}") && !bareCut.text.contains("UNLOOP EXIT inside"), bareCut.text)
+
+        func wrapWords(_ text: String, width: Int = 72) -> String {
+            var lines: [String] = []
+            var line = ""
+            for word in text.split(separator: " ", omittingEmptySubsequences: false) {
+                let next = line.isEmpty ? String(word) : line + " " + word
+                if !line.isEmpty && next.count > width {
+                    lines.append(line)
+                    line = String(word)
+                } else {
+                    line = next
+                }
+            }
+            if !line.isEmpty { lines.append(line) }
+            return lines.joined(separator: "\n")
+        }
+        let gemmaRun = "However, the primary issue flagged by the rules is that UNLOOP EXIT in a word with locals is valid syntax-wise, but semantically it exits the definition, not just the loop. If you want to stop the loop and return to the caller without exiting the definition, LEAVE or EXIT is better. "
+        check("gemma run is long", gemmaRun.count >= 80, "\(gemmaRun.count)")
+        let scanPara = "SCAN uses UNLOOP EXIT inside a loop with locals. While UNLOOP EXIT is valid in a word with locals, the logic here is flawed. " + String(repeating: gemmaRun, count: 6)
+        let gemmaText = """
+        \\ demo-review.fth:4
+        SUM-UP uses 0 5 DO.
+
+        \\ demo-review.fth:21
+        \(wrapWords(scanPara))
+        """
+        let gemmaCut = AskForthSession.cuttingRepeatedBlock(gemmaText)
+        let gemmaKept = gemmaCut.text.split { $0.isWhitespace }.joined(separator: " ")
+        check("in-paragraph wrapped run", gemmaCut.didCut, gemmaCut.text)
+        check(
+            "keeps lead and one gemma run",
+            gemmaCut.text.contains("SUM-UP")
+                && gemmaCut.text.contains("flawed")
+                && gemmaKept.contains("primary issue flagged by the rules")
+                && gemmaKept.components(separatedBy: "primary issue flagged by the rules").count == 2,
+            gemmaCut.text
+        )
+        check("drops the wrapped loop", gemmaCut.text.count < gemmaText.count / 2, "\(gemmaCut.text.count) vs \(gemmaText.count)")
+
+        let uniquePara = (0..<20).map { "Note \($0) explains a different part of the counted loop and the IF." }.joined(separator: " ")
+        let uniqueCut = AskForthSession.cuttingRepeatedBlock(uniquePara)
+        check("unique long paragraph stays", !uniqueCut.didCut && uniqueCut.text == uniquePara, uniqueCut.text)
+
+        let reviewNotes = """
+        The following issues were identified in the provided code:
+
+        **SUM-UP**
+        - **Line 4:** The DO loop is defined with reversed limits.
+
+        **STEP**
+        - **Line 10:** There is an unbalanced IF statement.
+
+        **WALK**
+        - **Line 16:** The word calls itself by name instead of using RECURSE.
+
+        **SCAN**
+        - **Line 21:** UNLOOP EXIT in a word with {: :} is correct.
+        """
+        let reviewProgram = """
+        : SUM-UP ( n -- n )
+          0 5 DO
+            I +
+          LOOP
+        ;
+
+        : STEP ( n -- n )
+          DUP 0>
+          IF 1-
+          THEN
+        ;
+
+        : WALK ( n -- n )
+          DUP 0=
+          IF EXIT THEN
+          1- WALK RECURSE
+        ;
+        """
+        let notesThenProgram = reviewNotes + "\n\n" + reviewProgram
+        let rewriteCut = AskForthSession.cuttingReviewRewrite(notesThenProgram)
+        check("review drops replacement", rewriteCut.didCut, rewriteCut.text)
+        check(
+            "review keeps the notes",
+            rewriteCut.text.contains("SUM-UP")
+                && rewriteCut.text.contains("unbalanced IF")
+                && rewriteCut.text.contains("RECURSE")
+                && rewriteCut.text.contains("UNLOOP EXIT")
+                && !rewriteCut.text.contains("WALK RECURSE")
+                && !rewriteCut.text.contains("0 5 DO"),
+            rewriteCut.text
+        )
+        let fencedRewrite = reviewNotes + "\n\n```forth\n" + reviewProgram + "\n```\n"
+        let fenceCut = AskForthSession.cuttingReviewRewrite(fencedRewrite)
+        check(
+            "review drops forth fence",
+            fenceCut.didCut && fenceCut.text.contains("unbalanced IF") && !fenceCut.text.contains("```"),
+            fenceCut.text
+        )
+        let citationNotes = """
+        : SUM-UP ( n -- n ) — copy; limit and start reversed
+        : STEP traced ( x -- n2 ) — not inferred: unbalanced control flow at ;
+        : WALK ( n -- n ) — copy; self-call by name; use RECURSE
+        : SCAN ( n -- ) — copy
+        """
+        let citationCut = AskForthSession.cuttingReviewRewrite(citationNotes)
+        check("stack-model citations stay", !citationCut.didCut && citationCut.text == citationNotes, citationCut.text)
+        let explainedNotes = """
+        : SUM-UP ( n -- n ) — copy; limit and start reversed
+          DO expects (limit start), but code has (0 5). Should be (5 0).
+          Fix: swap before DO or change order.
+
+        : STEP ( x -- n2 ) — not inferred: unbalanced control flow at ;
+          IF lacks THEN. Must add ELSE/THEN or fix logic.
+
+        : WALK ( n -- n ) — copy; self-call by name; use RECURSE
+          Uses WALK instead of RECURSE. Must change to RECURSE.
+
+        : SCAN ( n -- ) — copy
+          Correctly uses {: n :} and UNLOOP EXIT. No issues found.
+        """
+        let explainedCut = AskForthSession.cuttingReviewRewrite(explainedNotes)
+        check("english under citations stays", !explainedCut.didCut && explainedCut.text == explainedNotes, explainedCut.text)
+        let growingDef = reviewNotes + "\n\n: SUM-UP ( n -- n )\n"
+        let growingRewrite = AskForthSession.cuttingReviewRewrite(growingDef)
+        check("colon line without body stays", !growingRewrite.didCut && growingRewrite.text == growingDef, growingRewrite.text)
+        let sameLineRewrite = reviewNotes + "\n\n: SUM-UP ( n -- n )  5 0 DO I + LOOP ;\n"
+        let sameLineCut = AskForthSession.cuttingReviewRewrite(sameLineRewrite)
+        check(
+            "same-line body drops",
+            sameLineCut.didCut && sameLineCut.text.contains("unbalanced IF") && !sameLineCut.text.contains("5 0 DO"),
+            sameLineCut.text
+        )
+        let hostReview = AskForthSession.applyingHostCuts(notesThenProgram, skill: .review)
+        check("host review rewrite", hostReview.rewrite && !hostReview.repetition && hostReview.text.contains("unbalanced IF"), hostReview.text)
+        let hostWord = AskForthSession.applyingHostCuts(notesThenProgram, skill: .word)
+        check("host word keeps forth", !hostWord.rewrite && hostWord.text.contains("WALK RECURSE"), hostWord.text)
+        let hostPort = AskForthSession.applyingHostCuts(notesThenProgram, skill: .port)
+        check("host port keeps forth", !hostPort.rewrite && hostPort.text.contains(": STEP"), hostPort.text)
+        let onlyProgram = AskForthSession.cuttingReviewRewrite(reviewProgram)
+        check("program with no notes stays", !onlyProgram.didCut && onlyProgram.text == reviewProgram, onlyProgram.text)
+        let citationThenBody = citationNotes + "\n  0 5 DO\n    I +\n  LOOP\n;"
+        let citationBodyCut = AskForthSession.cuttingReviewRewrite(citationThenBody)
+        check(
+            "citation then body keeps citations",
+            citationBodyCut.didCut
+                && citationBodyCut.text.contains("not inferred")
+                && citationBodyCut.text.contains(": SCAN")
+                && !citationBodyCut.text.contains("0 5 DO"),
+            citationBodyCut.text
+        )
+        let fenceOnly = "```forth\n" + reviewProgram + "\n```\n"
+        let fenceOnlyCut = AskForthSession.cuttingReviewRewrite(fenceOnly)
+        check("fence with no notes stays", !fenceOnlyCut.didCut && fenceOnlyCut.text == fenceOnly, fenceOnlyCut.text)
 
         if failed != 0 {
             print("\(failed) failed")

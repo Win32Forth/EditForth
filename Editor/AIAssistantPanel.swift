@@ -793,7 +793,7 @@ private struct AskForthModelsSettingsSheet: View {
             if profile.provider == .ollama {
                 labeledField("Thinking") {
                     Toggle("Think before answering", isOn: binding.thinking)
-                        .help("Sent as Ollama's think field for this profile only. New profiles start on, matching qwen3.5. Off skips the reasoning trace so the context budget stays with the definition and the kernel transcript. On can be rejected by a model that does not think. OpenAI-compatible profiles do not use this switch.")
+                        .help("Sent as Ollama's think field when this model supports thinking. New profiles start on, matching qwen3.5. Off skips the reasoning trace so the context budget stays with the definition and the kernel transcript. Models such as qwen2.5-coder have no thinking control; Ask Forth omits the field so Ollama does not return HTTP 400. OpenAI-compatible profiles do not use this switch.")
                 }
             }
             if profile.provider == .openAICompatible {

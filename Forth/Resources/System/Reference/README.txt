@@ -11,6 +11,10 @@ Browse the interactive standard at: https://forth-standard.org/
 When "Include Library context" is on, EditForth also searches this Reference
 folder even if Library… points at Sample (or another subfolder).
 
+Forth-2012-locals.txt has a short EditForth annotation so Ask Forth Review
+does not treat {: name :} as missing (LOCAL). The 2012 protocol text below
+that note is unchanged.
+
 Forth-2012-word-urls.json maps standard word names to forth-standard.org
 paths for Ask Forth’s “Fetch URLs in Prompt” auto-boost (live page fetch).
 

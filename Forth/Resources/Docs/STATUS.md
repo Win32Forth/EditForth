@@ -1,13 +1,59 @@
 # 64Forth development status
 
-**Current:** **2.8.10** (build **48**) — Ask Forth.
-Disk image `Releases/EditForth-2.8.10-macOS.dmg`. The 2.8.9 image stays.
+**Current:** **2.8.11** (build **49**) — Ask Forth.  
+Disk image `Releases/EditForth-2.8.11-macOS.dmg`. The 2.8.10 image stays.
+The 2.8.9 image stays.
 The 2.8.8 image stays.
 The 2.8.7 image stays.
 The 2.8.6 image stays.
 Images older than 2.8.6 are not in Releases.
 
 **Last updated:** 2026-12-11
+
+---
+
+## v2.8.11 — Ask Forth
+
+**Version strings:** marketing **2.8.11**, build **49**. Disk image
+`Releases/EditForth-2.8.11-macOS.dmg`. Signed with Developer ID and
+notarized by Apple. The 2.8.10 image stays
+(`Releases/EditForth-2.8.10-macOS.dmg`).
+The 2.8.9 image stays (`Releases/EditForth-2.8.9-macOS.dmg`).
+The 2.8.8 image stays (`Releases/EditForth-2.8.8-macOS.dmg`).
+The 2.8.7 image stays (`Releases/EditForth-2.8.7-macOS.dmg`).
+The 2.8.6 image stays (`Releases/EditForth-2.8.6-macOS.dmg`).
+Images older than 2.8.6 are not in Releases.
+Console stamp `Dec 11, 2026 7:41 PM`.
+
+**Console header stamp:**
+
+```text
+=== 64Forth 2.8.11 === Dec 11, 2026 7:41 PM ===
+```
+
+### Highlights
+
+- **Review.** Notes stay. A replacement program after those notes is
+  dropped. Status is `Replacement program dropped. The notes were kept.`
+  A Forth-only reply is kept. Copy on a Stack model line is only the
+  `( before -- after )`. Reversed `DO` and a self-call by name are
+  named on those copy lines.
+- **Repeated text.** An 80-character run that comes back a second time
+  is cut after the first copy, including a run inside one paragraph, a
+  later paragraph that reuses that run, a second `path:line` heading,
+  an adjacent line-block, and the same run twice on one line. Status is
+  `Repeated text cut. The first copy was kept.`
+- **Ollama.** `think` is omitted when the model has no thinking
+  capability. HTTP 400 that names thinking is retried once without
+  `think`.
+- **Library retrieve.** Hybrid retrieve skips AskForth session files.
+- **Headless Ask Forth.** `EditForth --askforth` uses the same skill
+  files, stack model, Library retrieve, and host cuts as the panel.
+- **Lisp.** `Library/Lisp` is Mark Probst's Lisp in Forth, MIT license.
+  `FROMLIB FLOAD Lisp/lisp.fth`.
+- **Locals.** `{: name :}` is the complete declaration. `UNLOOP EXIT`
+  in a word with locals is valid.
+- **Checked.** `scripts/release.sh` archive, validate, emit-smoke, and dmg.
 
 ---
 

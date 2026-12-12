@@ -527,7 +527,8 @@ enum ForthLibraryEmbedIndex {
 extension ForthLibraryRAG {
     /// Directory names skipped when walking Library / project trees.
     static func shouldSkipDirectory(named name: String) -> Bool {
-        skipDirNames.contains(name) || name.hasSuffix(".app")
+        if name.hasSuffix(".app") { return true }
+        return skipDirNames.contains(where: { $0.caseInsensitiveCompare(name) == .orderedSame })
     }
 
     static func isIndexableSource(url: URL) -> Bool {
@@ -536,6 +537,10 @@ extension ForthLibraryRAG {
         // Skip URL map JSON; keep ANS *.txt glossary chapters.
         if name == "Forth-2012-word-urls.json" { return false }
         let ext = url.pathExtension.lowercased()
+        let lower = name.lowercased()
+        if lower.hasPrefix("askforth-"), ext == "fth" || ext == "fs" || ext == "4th" {
+            return false
+        }
         return sourceExtensions.contains(ext)
     }
 }
