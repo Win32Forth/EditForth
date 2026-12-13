@@ -95,7 +95,8 @@ DOC" ALIAS ( xt 'name' -- ) new name executes xt; copies IMMEDIATE"
     R> >FLAGS @ 1 63 LSHIFT AND IF IMMEDIATE THEN
     DOES> @ EXECUTE ;
 DOC" SYNONYM ( 'newname' 'oldname' -- ) newname behaves as oldname"
-: SYNONYM >IN @ >R PARSE-NAME 2DROP ' R> >IN ! ALIAS ;
+\ ALIAS parses newname, so skip oldname afterwards (else it runs).
+: SYNONYM >IN @ >R PARSE-NAME 2DROP ' R> >IN ! ALIAS PARSE-NAME 2DROP ;
 
 DOC" (SEE-BR?) ( xt -- flag ) SEE helper: branch/loop xt?"
 : (SEE-BR?) >R R@ BRANCH-ADDR = R@ 0BRANCH-ADDR = OR
@@ -243,6 +244,20 @@ DOC" IS ( x 'name' -- ) same store as TO (VALUE, DEFER, local, 2VALUE)"
 ' TO ALIAS IS IMMEDIATE
 DOC" ACTION-OF ( 'name' -- xt ) xt currently in deferred name (immediate)"
 : ACTION-OF STATE @ IF POSTPONE ['] POSTPONE DEFER@ ELSE ' DEFER@ THEN ; IMMEDIATE
+DOC" [: ( -- xt ) start quotation; close with ;] (immediate)"
+: [:
+  STATE @ IF
+    POSTPONE AHEAD HERE DOCOL-ADDR , 0 , TRUE
+  ELSE
+    :NONAME FALSE
+  THEN ; IMMEDIATE
+DOC" ;] ( -- ) end quotation; compile or leave its xt (immediate)"
+: ;]
+  IF
+    ['] EXIT , SWAP POSTPONE THEN POSTPONE LITERAL
+  ELSE
+    POSTPONE ;
+  THEN ; IMMEDIATE
 
 DOC" EDIT ( 'filename' -- ) edit 'filename' in 64Edit (DEFER; host opens 64Edit.app)"
 DEFER EDIT

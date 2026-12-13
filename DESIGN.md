@@ -2,8 +2,9 @@
 
 ## Version
 
-Marketing **2.8.11** / build **49**. Disk image **2.8.11**
-(`Releases/EditForth-2.8.11-macOS.dmg`, one app). The 2.8.10 image stays
+Marketing **2.8.12** / build **50**. Disk image **2.8.12**
+(`Releases/EditForth-2.8.12-macOS.dmg`, one app). The 2.8.11 image stays
+(`Releases/EditForth-2.8.11-macOS.dmg`). The 2.8.10 image stays
 (`Releases/EditForth-2.8.10-macOS.dmg`). The 2.8.9 image stays
 (`Releases/EditForth-2.8.9-macOS.dmg`). The 2.8.8 image stays
 (`Releases/EditForth-2.8.8-macOS.dmg`). The 2.8.7 image stays
@@ -12,6 +13,15 @@ Marketing **2.8.11** / build **49**. Disk image **2.8.11**
 this folder. **EditForth.app** is one app: the editor process and a
 companion process of the same executable. The **64Forth** target remains for
 a standalone Forth app. First public release was **v2.0.0**.
+
+**2.8.12:** Local `.html` files open as Web tabs. Command-click and
+`target=_blank` open a new Web tab. Download to EditForth saves under
+`Documents/EditForth/Downloads`. GitHub `/blob/` and theForthNet
+`current-view` URLs fetch the raw file. INCLUDE, FLOAD, and EMIT accept
+`.4th`. `SYNONYM` discards the old name after `ALIAS`. Kernel `[:` and
+`;]` quotations. Command-/ uncomment treats a Forth `\` comment as `\`
+alone or `\` then space or tab. `Library/Sample/macro.fth` is Wil Baden's
+MACRO wordset. `Docs/Samples.html` lists Forth sources to port.
 
 **2.8.11:** Review keeps notes and drops a replacement program after
 them. Status is `Replacement program dropped. The notes were kept.` A

@@ -17,6 +17,22 @@ enum ForthMenuSupport {
             .appendingPathComponent("EditForth", isDirectory: true)
     }
 
+    /// `Documents/EditForth/Downloads` — Web tab “Download to EditForth”.
+    static var downloadsFolderURL: URL {
+        userTreeURL.appendingPathComponent("Downloads", isDirectory: true)
+    }
+
+    /// Posted with the saved file URL after a Web tab download finishes.
+    static let didDownloadFileNotification = Notification.Name("EditForth.didDownloadFile")
+
+    /// Create `Documents/EditForth/Downloads` if it is missing.
+    @discardableResult
+    static func ensureDownloadsFolder() -> URL {
+        let url = downloadsFolderURL
+        try? FileManager.default.createDirectory(at: url, withIntermediateDirectories: true)
+        return url
+    }
+
     /// True when `url` is inside `Documents/EditForth/<folder>/`.
     static func isInUserTreeFolder(_ url: URL, named folder: String) -> Bool {
         let path = url.standardizedFileURL.path
@@ -33,7 +49,7 @@ enum ForthMenuSupport {
     }
 
     static let loadRefusedMessage =
-        "Only .fth, .fs, and .f files can be loaded, and you cannot load a system file because they are already loaded."
+        "Only .fth, .fs, .4th, and .f files can be loaded, and you cannot load a system file because they are already loaded."
 
     /// True when `url` is Documents/EditForth/System/Testing or a file under it.
     static func isUnderUserTreeTesting(_ url: URL) -> Bool {
@@ -43,11 +59,20 @@ enum ForthMenuSupport {
         return path.range(of: testing + "/", options: [.caseInsensitive, .anchored]) != nil
     }
 
-    /// INCLUDE / FLOAD: `.fth`, `.fs`, and `.f` only.
+    /// INCLUDE / FLOAD / EMIT: `.fth`, `.fs`, `.4th`, and `.f`.
+    static func isLoadableForthExtension(_ ext: String) -> Bool {
+        switch ext.lowercased() {
+        case "fth", "fs", "4th", "f":
+            return true
+        default:
+            return false
+        }
+    }
+
+    /// INCLUDE / FLOAD: Forth source extensions only.
     /// System files are refused, except files under System/Testing.
     static func canLoadForthFile(_ url: URL) -> Bool {
-        let ext = url.pathExtension.lowercased()
-        let allowed = ext == "fth" || ext == "fs" || ext == "f"
+        let allowed = isLoadableForthExtension(url.pathExtension)
         let systemBlocked = isInUserTreeFolder(url, named: "System") && !isUnderUserTreeTesting(url)
         return allowed && !systemBlocked
     }

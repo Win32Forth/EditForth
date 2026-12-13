@@ -7,14 +7,24 @@
 and [64Edit](https://github.com/Win32Forth/64Edit), so those apps can keep
 evolving on their own (including 64Forth remaining a console-first Forth).
 
-**Version:** **2.8.11** (build **49**). Disk image
-`Releases/EditForth-2.8.11-macOS.dmg` (one app). The 2.8.10 image stays:
+**Version:** **2.8.12** (build **50**). Disk image
+`Releases/EditForth-2.8.12-macOS.dmg` (one app). The 2.8.11 image stays:
+`Releases/EditForth-2.8.11-macOS.dmg`. The 2.8.10 image stays:
 `Releases/EditForth-2.8.10-macOS.dmg`. The 2.8.9 image stays:
 `Releases/EditForth-2.8.9-macOS.dmg`. The 2.8.8 image stays:
 `Releases/EditForth-2.8.8-macOS.dmg`. The 2.8.7 image stays:
 `Releases/EditForth-2.8.7-macOS.dmg`. The 2.8.6 image stays:
 `Releases/EditForth-2.8.6-macOS.dmg`. Images older than 2.8.6 are not in
 this folder.
+
+**2.8.12:** Local `.html` files open as Web tabs. Command-click and
+`target=_blank` open a new Web tab. Download to EditForth saves under
+`Documents/EditForth/Downloads`. GitHub `/blob/` and theForthNet
+`current-view` URLs fetch the raw file. INCLUDE, FLOAD, and EMIT accept
+`.4th`. `SYNONYM` discards the old name after `ALIAS`. Kernel `[:` and
+`;]` quotations. Command-/ uncomment treats a Forth `\` comment as `\`
+alone or `\` then space or tab. `Library/Sample/macro.fth` is Wil Baden's
+MACRO wordset. `Docs/Samples.html` lists Forth sources to port.
 
 **2.8.11:** Review keeps notes and drops a replacement program after
 them. Status is `Replacement program dropped. The notes were kept.` A

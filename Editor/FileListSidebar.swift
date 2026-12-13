@@ -45,6 +45,7 @@ final class FileListModel: ObservableObject {
     private var reloadWork: DispatchWorkItem?
     private var revealedPath = ""
     private var lastSelection: URL?
+    private var downloadWatch: AnyCancellable?
 
     init() {
         let stored = Self.loadRecentRoots()
@@ -55,10 +56,17 @@ final class FileListModel: ObservableObject {
         if !recentRoots.contains(where: { $0.path == start.path }) {
             rememberRoot(start)
         }
+        ForthMenuSupport.ensureDownloadsFolder()
         let docs = root.appendingPathComponent("Docs", isDirectory: true)
         if FileManager.default.fileExists(atPath: docs.path) {
             expanded = [docs.standardizedFileURL.path]
         }
+        downloadWatch = NotificationCenter.default.publisher(for: ForthMenuSupport.didDownloadFileNotification)
+            .compactMap { $0.object as? URL }
+            .receive(on: RunLoop.main)
+            .sink { [weak self] url in
+                self?.revealFile(url)
+            }
         startWatching()
         reload()
     }
@@ -153,6 +161,12 @@ final class FileListModel: ObservableObject {
         return FileManager.default.fileExists(atPath: url.path, isDirectory: &isDir) && isDir.boolValue
     }
 
+    /// Expand ancestors of a just-downloaded file and refresh the list.
+    func revealFile(_ url: URL) {
+        noteSelection(url)
+        scheduleReload()
+    }
+
     /// Expand the folders above `url` once, when the selected file changes.
     func noteSelection(_ url: URL?) {
         lastSelection = url
@@ -206,8 +220,9 @@ final class FileListModel: ObservableObject {
         let values = try? url.resourceValues(forKeys: [.isRegularFileKey, .fileSizeKey, .isPackageKey])
         guard values?.isRegularFile == true, values?.isPackage != true else { return false }
         if let size = values?.fileSize, size > 2_000_000 { return false }
-        let ext = url.pathExtension
+        let ext = url.pathExtension.lowercased()
         if ext.isEmpty { return true }
+        if ext == "html" || ext == "htm" { return true }
         guard let type = UTType(filenameExtension: ext) else { return false }
         return type.conforms(to: .text)
             || type.conforms(to: .sourceCode)
@@ -300,7 +315,17 @@ struct FileListSidebar: View {
     @ObservedObject var workspace: WorkspaceModel
 
     private var currentPath: String? {
-        workspace.selectedTab?.fileURL?.standardizedFileURL.path
+        highlightedFileURL?.standardizedFileURL.path
+    }
+
+    /// File tab, or the local HTML file shown in a Web tab.
+    private var highlightedFileURL: URL? {
+        if let file = workspace.selectedTab?.fileURL { return file }
+        if let web = workspace.selectedWebTab {
+            if let src = web.sourceFileURL { return src }
+            if let url = web.currentURL, url.isFileURL { return url }
+        }
+        return nil
     }
 
     var body: some View {
@@ -399,10 +424,13 @@ struct FileListSidebar: View {
         .accessibilityElement(children: .contain)
         .accessibilityLabel("File list")
         .onAppear {
-            model.noteSelection(workspace.selectedTab?.fileURL)
+            model.noteSelection(highlightedFileURL)
+        }
+        .onChange(of: workspace.selectedTabID) { _, _ in
+            model.noteSelection(highlightedFileURL)
         }
         .onChange(of: workspace.selectedTab?.fileURL?.path) { _, _ in
-            model.noteSelection(workspace.selectedTab?.fileURL)
+            model.noteSelection(highlightedFileURL)
         }
     }
 

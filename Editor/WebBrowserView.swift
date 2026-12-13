@@ -79,6 +79,8 @@ struct WebBrowserView: View {
 
             WebViewHost(webView: session.webView)
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
+
+            hoverLinkBar
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .onAppear { applyPendingAddressFocus() }
@@ -95,17 +97,81 @@ struct WebBrowserView: View {
             addressFocused = true
         }
     }
+
+    /// One-line URL of the link under the pointer, above Engine Connected.
+    private var hoverLinkBar: some View {
+        Text(session.hoveredLink ?? " ")
+            .font(.system(.caption, design: .monospaced))
+            .foregroundStyle(.secondary)
+            .lineLimit(1)
+            .truncationMode(.middle)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(.horizontal, 8)
+            .padding(.vertical, 3)
+            .background(Color(nsColor: .controlBackgroundColor))
+            .overlay(alignment: .top) {
+                Rectangle()
+                    .fill(Color(nsColor: .separatorColor))
+                    .frame(height: 1)
+            }
+            .accessibilityLabel("Link")
+            .accessibilityValue(session.hoveredLink ?? "")
+    }
 }
 
-/// Hosts an existing WKWebView owned by WebSession (keep-alive across tab switches).
+/// Hosts a session-owned WKWebView. SwiftUI reuses one representable when
+/// switching Web tabs, so a container swaps the view in `updateNSView`.
 private struct WebViewHost: NSViewRepresentable {
     let webView: WKWebView
 
-    func makeNSView(context: Context) -> WKWebView {
-        webView
+    func makeNSView(context: Context) -> WebViewContainer {
+        let box = WebViewContainer()
+        box.host(webView)
+        return box
     }
 
-    func updateNSView(_ nsView: WKWebView, context: Context) {
-        // Session owns navigation state; nothing to push from SwiftUI.
+    func updateNSView(_ nsView: WebViewContainer, context: Context) {
+        nsView.host(webView)
+    }
+
+    static func dismantleNSView(_ nsView: WebViewContainer, coordinator: ()) {
+        nsView.releaseIfStillHosted()
+    }
+}
+
+private final class WebViewContainer: NSView {
+    private var hosted: WKWebView?
+
+    func host(_ webView: WKWebView) {
+        guard hosted !== webView else {
+            layoutHosted()
+            return
+        }
+        if hosted?.superview === self {
+            hosted?.removeFromSuperview()
+        }
+        hosted = webView
+        if webView.superview !== self {
+            webView.removeFromSuperview()
+            webView.autoresizingMask = [.width, .height]
+            addSubview(webView)
+        }
+        layoutHosted()
+    }
+
+    func releaseIfStillHosted() {
+        if hosted?.superview === self {
+            hosted?.removeFromSuperview()
+        }
+        hosted = nil
+    }
+
+    override func layout() {
+        super.layout()
+        layoutHosted()
+    }
+
+    private func layoutHosted() {
+        hosted?.frame = bounds
     }
 }

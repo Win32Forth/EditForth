@@ -1545,7 +1545,7 @@ final class AIAssistantModel: ObservableObject {
         }
         guard let path = pendingReferencePath, !path.isEmpty else { return "" }
         let ext = URL(fileURLWithPath: path).pathExtension.lowercased()
-        guard ext == "fth" || ext == "fs" || ext == "f" else { return "" }
+        guard ForthMenuSupport.isLoadableForthExtension(ext) else { return "" }
         let tab = workspace.tabs.first { $0.fileURL?.standardizedFileURL.path == path }
         let contents: String?
         if let tab {

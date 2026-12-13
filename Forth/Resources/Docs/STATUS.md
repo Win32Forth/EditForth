@@ -1,14 +1,57 @@
 # 64Forth development status
 
-**Current:** **2.8.11** (build **49**) — Ask Forth.  
-Disk image `Releases/EditForth-2.8.11-macOS.dmg`. The 2.8.10 image stays.
+**Current:** **2.8.12** (build **50**) — Web tabs, Forth files, and MACRO.  
+Disk image `Releases/EditForth-2.8.12-macOS.dmg`. The 2.8.11 image stays.
+The 2.8.10 image stays.
 The 2.8.9 image stays.
 The 2.8.8 image stays.
 The 2.8.7 image stays.
 The 2.8.6 image stays.
 Images older than 2.8.6 are not in Releases.
 
-**Last updated:** 2026-12-11
+**Last updated:** 2026-12-12
+
+---
+
+## v2.8.12 — Web tabs, Forth files, and MACRO
+
+**Version strings:** marketing **2.8.12**, build **50**. Disk image
+`Releases/EditForth-2.8.12-macOS.dmg`. Signed with Developer ID and
+notarized by Apple. The 2.8.11 image stays
+(`Releases/EditForth-2.8.11-macOS.dmg`).
+The 2.8.10 image stays (`Releases/EditForth-2.8.10-macOS.dmg`).
+The 2.8.9 image stays (`Releases/EditForth-2.8.9-macOS.dmg`).
+The 2.8.8 image stays (`Releases/EditForth-2.8.8-macOS.dmg`).
+The 2.8.7 image stays (`Releases/EditForth-2.8.7-macOS.dmg`).
+The 2.8.6 image stays (`Releases/EditForth-2.8.6-macOS.dmg`).
+Images older than 2.8.6 are not in Releases.
+Console stamp `Dec 12, 2026 8:50 PM`.
+
+**Console header stamp:**
+
+```text
+=== 64Forth 2.8.12 === Dec 12, 2026 8:50 PM ===
+```
+
+### Highlights
+
+- **Web tabs.** Local `.html` and `.htm` files open as Web tabs. Command-click
+  and `target=_blank` open a new Web tab. Each tab keeps its own page. Back
+  returns to the previous page.
+- **Download.** Web tab Download to EditForth saves under
+  `Documents/EditForth/Downloads`. GitHub `/blob/` and theForthNet
+  `current-view` URLs fetch the raw file.
+- **Forth files.** INCLUDE, FLOAD, and EMIT accept `.4th` as well as `.fth`,
+  `.fs`, and `.f`.
+- **SYNONYM.** After `ALIAS` parses the new name, `SYNONYM` discards the old
+  name so it is not executed.
+- **Quotations.** Kernel `[:` and `;]` (Forth 200x).
+- **Toggle Line Comment.** Command-/ uncomment treats a Forth `\` comment as
+  `\` at end of line, or `\` then space or tab, after indent. `\foo` stays a
+  name.
+- **MACRO.** `Library/Sample/macro.fth` is Wil Baden's MACRO wordset, with a
+  no-op `NONDEFERRED` for EditForth. `FROMLIB FLOAD Sample/macro.fth`.
+- **Samples catalog.** `Docs/Samples.html` lists Forth sources to port.
 
 ---
 

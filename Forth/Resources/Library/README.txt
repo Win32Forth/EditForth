@@ -39,6 +39,7 @@ Examples
   FROMLIB FLOAD Pascal/PASCAL.fth          \ Tiny Pascal → Forth translator
   FROMLIB S" Pascal/PASY.PAS" PASCAL-TO-FILE   \ then INCLUDED + DEMO
   FROMLIB FLOAD Lisp/lisp.fth              \ Mark Probst Lisp; load prints 6 4 120 ()
+  FROMLIB FLOAD Sample/macro.fth           \ Wil Baden MACRO; then: MACRO name " template "
   FROMLIB FLOAD CC64/CC64.FTH
   FROMLIB S" CC64/c/samples/hello-host.c" CC64-TO-FILE
   FROMLIB FLOAD Sample/DOODLE64.fth        \ then: DOODLE (1-bit mouse demo)

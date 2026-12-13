@@ -628,6 +628,7 @@ final class FileHost {
             let ext: String?
             if s.lowercased().hasSuffix(".fth") { ext = "fth" }
             else if s.lowercased().hasSuffix(".fs") { ext = "fs" }
+            else if s.lowercased().hasSuffix(".4th") { ext = "4th" }
             else { ext = nil }
 
             if let en = fm.enumerator(

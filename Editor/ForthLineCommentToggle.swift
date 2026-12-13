@@ -2,7 +2,9 @@
 //  ForthLineCommentToggle.swift
 //  64Edit
 //
-//  Add or remove a leading "\ " on every line that intersects a selection.
+//  Add or remove a Forth `\` line comment on every line that intersects a
+//  selection. Uncomment when every non-blank line is already a `\` comment
+//  (`\` at end of line, or `\` then space/tab, after optional indent).
 //
 
 import Foundation
@@ -29,7 +31,7 @@ enum ForthLineCommentToggle {
         let uncomment = shouldUncomment(parts.lines)
         let rewritten = parts.lines.map { line -> String in
             if uncomment {
-                return line.hasPrefix(prefix) ? String(line.dropFirst(prefix.count)) : line
+                return uncommentLine(line)
             }
             return prefix + line
         }
@@ -45,9 +47,36 @@ enum ForthLineCommentToggle {
         )
     }
 
+    /// Forth `\` is a word: after indent it must stand alone or be followed by
+    /// whitespace. `\foo` is a name, not a line comment.
+    private static func isLineComment(_ line: String) -> Bool {
+        let body = line.drop { $0 == " " || $0 == "\t" }
+        guard body.first == "\\" else { return false }
+        let rest = body.dropFirst()
+        return rest.isEmpty || rest.first == " " || rest.first == "\t"
+    }
+
+    private static func isBlank(_ line: String) -> Bool {
+        line.allSatisfy { $0 == " " || $0 == "\t" }
+    }
+
     private static func shouldUncomment(_ lines: [String]) -> Bool {
-        let nonempty = lines.filter { !$0.isEmpty }
-        return !nonempty.isEmpty && nonempty.allSatisfy { $0.hasPrefix(prefix) }
+        let nonempty = lines.filter { !isBlank($0) }
+        return !nonempty.isEmpty && nonempty.allSatisfy { isLineComment($0) }
+    }
+
+    /// Drop `\` and one following space. Keep indent and a following tab.
+    private static func uncommentLine(_ line: String) -> String {
+        guard isLineComment(line) else { return line }
+        var i = line.startIndex
+        while i < line.endIndex, line[i] == " " || line[i] == "\t" {
+            i = line.index(after: i)
+        }
+        var j = line.index(after: i)
+        if j < line.endIndex, line[j] == " " {
+            j = line.index(after: j)
+        }
+        return String(line[..<i]) + String(line[j...])
     }
 
     private static func lineBlock(in ns: NSString, selection: NSRange) -> NSRange {

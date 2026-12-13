@@ -1,8 +1,18 @@
 # EditForth — issues and solutions
 
-**Baseline:** **2.8.11** / build **49** (disk image
-`Releases/EditForth-2.8.11-macOS.dmg`; the 2.8.10 image stays; the 2.8.9 image
-stays; the 2.8.8 image stays; the 2.8.7 image stays; the 2.8.6 image stays).
+**Baseline:** **2.8.12** / build **50** (disk image
+`Releases/EditForth-2.8.12-macOS.dmg`; the 2.8.11 image stays; the 2.8.10 image
+stays; the 2.8.9 image stays; the 2.8.8 image stays; the 2.8.7 image stays;
+the 2.8.6 image stays).
+
+**2.8.12:** Local `.html` files open as Web tabs. Command-click and
+`target=_blank` open a new Web tab. Download to EditForth saves under
+`Documents/EditForth/Downloads`. GitHub `/blob/` and theForthNet
+`current-view` URLs fetch the raw file. INCLUDE, FLOAD, and EMIT accept
+`.4th`. `SYNONYM` discards the old name after `ALIAS`. Kernel `[:` and
+`;]` quotations. Command-/ uncomment treats a Forth `\` comment as `\`
+alone or `\` then space or tab. `Library/Sample/macro.fth` is Wil Baden's
+MACRO wordset. `Docs/Samples.html` lists Forth sources to port.
 
 **2.8.11:** Review keeps notes and drops a replacement program after
 them. Status is `Replacement program dropped. The notes were kept.` A

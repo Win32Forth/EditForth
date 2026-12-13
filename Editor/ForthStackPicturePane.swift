@@ -36,7 +36,7 @@ struct ForthStackPicturePane: View {
                 askForthInfoHint(
                     "Stack Picture",
                     """
-                    Put the caret in a colon definition in the open .fth, .fs, or .f file. An untitled buffer counts too.
+                    Put the caret in a colon definition in the open .fth, .fs, .4th, or .f file. An untitled buffer counts too.
 
                     The left side is the data stack after the word just before the caret. Arguments read bottom to top, and the top of stack is the rightmost name. The right side lists catalog words whose inputs match that stack. A word that consumes more of the stack is listed first.
 
@@ -181,8 +181,7 @@ struct ForthStackPicturePane: View {
             return
         }
         if let url = tab.fileURL {
-            let ext = url.pathExtension.lowercased()
-            let forth = ext == "fth" || ext == "fs" || ext == "f"
+            let forth = ForthMenuSupport.isLoadableForthExtension(url.pathExtension)
             if !forth {
                 picture = ForthStackPicture(
                     definition: "",

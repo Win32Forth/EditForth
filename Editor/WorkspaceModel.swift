@@ -97,7 +97,7 @@ final class WorkspaceModel: ObservableObject {
     @Published private(set) var searchTabs: [SearchSession] = []
     /// Buffer ↔ disk diff tabs (hunk lists only — not file buffers).
     @Published private(set) var diffTabs: [BufferDiskDiffSession] = []
-    /// Embedded WKWebView tabs (doc browser — not file buffers).
+    /// Embedded WKWebView tabs (read-only browse — not HTML source buffers).
     @Published private(set) var webTabs: [WebSession] = []
     @Published var selectedTabID: UUID?
     /// One console note per dirty-buffer debug session (span offsets are file bytes).
@@ -140,6 +140,16 @@ final class WorkspaceModel: ObservableObject {
         webTabs.first { $0.id == selectedTabID }
     }
 
+    /// File shown in the window proxy icon: editor tab, local HTML Web tab, or diff.
+    var representedFileURL: URL? {
+        if let file = selectedTab?.fileURL { return file }
+        if let web = selectedWebTab {
+            if let src = web.sourceFileURL { return src }
+            if let url = web.currentURL, url.isFileURL { return url }
+        }
+        return selectedDiffTab?.fileURL
+    }
+
     /// True when a second editor pane is open beside the primary.
     var isEditorSplit: Bool { splitSecondaryTabID != nil }
 
@@ -150,12 +160,12 @@ final class WorkspaceModel: ObservableObject {
     }
 
     /// Ordered strip: file tabs then search / diff / web tabs.
-    /// `isReadOnly` is the file's view mode. Search, diff, and web tabs are not files.
+    /// `isReadOnly` is VIEW mode for files; Web tabs are always read-only browse.
     var tabStripItems: [(id: UUID, title: String, isReadOnly: Bool)] {
         let files = tabs.map { (id: $0.id, title: $0.title, isReadOnly: $0.isViewMode) }
         let searches = searchTabs.map { (id: $0.id, title: $0.title, isReadOnly: false) }
         let diffs = diffTabs.map { (id: $0.id, title: $0.title, isReadOnly: false) }
-        let webs = webTabs.map { (id: $0.id, title: $0.title, isReadOnly: false) }
+        let webs = webTabs.map { (id: $0.id, title: $0.title, isReadOnly: true) }
         return files + searches + diffs + webs
     }
 
@@ -238,6 +248,10 @@ final class WorkspaceModel: ObservableObject {
         reloadIfClean: Bool = false
     ) -> EditorTab? {
         let standardized = url.standardizedFileURL
+        if WebSession.isHTMLFile(standardized) {
+            openWeb(url: standardized)
+            return nil
+        }
         if let existing = findTab(matching: standardized.path) {
             let mode = ForthMenuSupport.opensReadOnly(existing.fileURL ?? standardized) ? true : viewMode
             focus(existing, viewMode: mode, line: line, reloadIfClean: reloadIfClean, fileURL: standardized)
@@ -292,7 +306,7 @@ final class WorkspaceModel: ObservableObject {
         panel.canChooseFiles = true
         panel.canChooseDirectories = false
         panel.allowsMultipleSelection = true
-        panel.allowedContentTypes = [.plainText, .text, .utf8PlainText, .forthSource]
+        panel.allowedContentTypes = [.plainText, .text, .utf8PlainText, .forthSource, .html]
         panel.directoryURL = startDirectory ?? ForthMenuSupport.userTreeURL
         panel.prompt = "Open"
         let accessory = OpenPanelNewFileAccessory(panel: panel)
@@ -566,14 +580,33 @@ final class WorkspaceModel: ObservableObject {
 
     // MARK: - Web browser tabs
 
-    /// Open `url` in a new Web tab (or focus an existing tab with the same URL).
+    /// Open `url` in a Web tab. File picker and **Open Web Page** reuse a tab
+    /// already showing that URL. Command-click / `target=_blank` pass
+    /// `reuseExisting: false` so the link opens beside the page you came from.
     @discardableResult
-    func openWeb(url: URL) -> WebSession {
-        let absolute = url.absoluteString
-        if let existing = webTabs.first(where: { $0.currentURL?.absoluteString == absolute || $0.address == absolute }) {
-            selectedTabID = existing.id
-            objectWillChange.send()
-            return existing
+    func openWeb(url: URL, reuseExisting: Bool = true) -> WebSession {
+        if reuseExisting {
+            if url.isFileURL {
+                let path = url.standardizedFileURL.path
+                if let existing = webTabs.first(where: {
+                    $0.sourceFileURL?.path == path
+                        || $0.currentURL?.standardizedFileURL.path == path
+                }) {
+                    selectedTabID = existing.id
+                    existing.load(url)
+                    objectWillChange.send()
+                    return existing
+                }
+            } else {
+                let absolute = url.absoluteString
+                if let existing = webTabs.first(where: {
+                    $0.currentURL?.absoluteString == absolute || $0.address == absolute
+                }) {
+                    selectedTabID = existing.id
+                    objectWillChange.send()
+                    return existing
+                }
+            }
         }
         let session = WebSession(url: url)
         webTabs.append(session)
@@ -590,13 +623,30 @@ final class WorkspaceModel: ObservableObject {
     }
 
     private func bindWeb(_ session: WebSession) {
+        session.onOpenInNewWindow = { [weak self] url in
+            self?.openWeb(url: url, reuseExisting: false)
+        }
+        session.onAdoptSession = { [weak self] newSession in
+            self?.adoptWebSession(newSession)
+        }
         webCancellables[session.id] = session.objectWillChange.sink { [weak self] _ in
             self?.objectWillChange.send()
         }
     }
 
+    /// Tab created from `WKUIDelegate.createWebViewWith` (WebKit loads into this view).
+    private func adoptWebSession(_ session: WebSession) {
+        guard !webTabs.contains(where: { $0.id == session.id }) else { return }
+        webTabs.append(session)
+        bindWeb(session)
+        selectedTabID = session.id
+        objectWillChange.send()
+    }
+
     private func removeWebTab(id: UUID) {
         guard let index = webTabs.firstIndex(where: { $0.id == id }) else { return }
+        webTabs[index].onOpenInNewWindow = nil
+        webTabs[index].onAdoptSession = nil
         webCancellables[id] = nil
         webTabs.remove(at: index)
         if selectedTabID == id {

@@ -183,7 +183,7 @@ struct ContentView: View {
                 DispatchQueue.main.async { forth.ping() }
             }
         }
-        .background(WindowChrome(url: workspace.selectedTab?.fileURL))
+        .background(WindowChrome(url: workspace.representedFileURL))
         .onAppear {
             consoleHeight = storedConsoleHeight
             fileListWidth = storedFileListWidth
@@ -488,10 +488,18 @@ struct ContentView: View {
             // Diff hunks use the full editor area (split stays latent).
             BufferDiskDiffView(session: diff, workspace: workspace)
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
-        } else if let web = workspace.selectedWebTab {
-            // Doc browser uses the full editor area (split stays latent).
-            WebBrowserView(session: web) {
-                sendWebPageToAskForth(web)
+        } else if workspace.selectedWebTab != nil {
+            // Keep every WebView mounted so tab switches swap the hosted
+            // WKWebView instead of leaving the first page on screen.
+            ZStack {
+                ForEach(workspace.webTabs) { web in
+                    let selected = web.id == workspace.selectedTabID
+                    WebBrowserView(session: web) {
+                        sendWebPageToAskForth(web)
+                    }
+                    .opacity(selected ? 1 : 0)
+                    .allowsHitTesting(selected)
+                }
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
         } else if workspace.isEditorSplit, workspace.splitSecondaryTab != nil {

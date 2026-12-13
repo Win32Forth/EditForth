@@ -239,7 +239,7 @@ enum ForthStackEffect {
             guard let close = body.range(of: "```") else { break }
             let code = String(body[..<close.lowerBound])
             let tag = lang.lowercased()
-            let forthTag = tag == "forth" || tag == "fth" || tag == "fs" || tag == "f"
+            let forthTag = tag == "forth" || tag == "fth" || tag == "fs" || tag == "4th" || tag == "f"
             if forthTag || (tag.isEmpty && code.contains(":") && code.contains(";")) {
                 blocks.append(code)
             }

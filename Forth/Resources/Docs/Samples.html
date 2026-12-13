@@ -1,0 +1,232 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Forth samples for EditForth</title>
+<style>
+  :root {
+    color-scheme: light dark;
+    --text: #1c1b19;
+    --muted: #5c574e;
+    --line: #d9d3c7;
+    --bg: #f7f4ee;
+    --card: #fffdf8;
+    --link: #0b4f8a;
+    --accent: #8a3b12;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --text: #f3efe6;
+      --muted: #b7b0a4;
+      --line: #3a3834;
+      --bg: #1a1917;
+      --card: #242320;
+      --link: #8ec4f0;
+      --accent: #e0a070;
+    }
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--text);
+    font: 17px/1.5 Georgia, "Iowan Old Style", Palatino, serif;
+  }
+  main {
+    max-width: 46rem;
+    margin: 0 auto;
+    padding: 2.5rem 1.25rem 4rem;
+  }
+  h1 {
+    font-size: 2rem;
+    line-height: 1.15;
+    font-weight: 600;
+    margin: 0 0 0.4rem;
+  }
+  h2 {
+    font-size: 1.35rem;
+    font-weight: 600;
+    margin: 2.2rem 0 0.6rem;
+    padding-top: 0.4rem;
+    border-top: 1px solid var(--line);
+  }
+  p { margin: 0.7rem 0; }
+  .lede { font-size: 1.08rem; }
+  .note {
+    background: var(--card);
+    border: 1px solid var(--line);
+    border-left: 4px solid var(--accent);
+    padding: 0.8rem 1rem;
+    margin: 1.2rem 0;
+  }
+  a { color: var(--link); }
+  ol { margin: 0.4rem 0 0.2rem; padding-left: 1.6rem; }
+  li { margin: 0.45rem 0; }
+  code, .path {
+    font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+    font-size: 0.88em;
+  }
+  .nolicense, .publicdomain {
+    color: #000;
+    padding: 0.05em 0.35em;
+    border-radius: 0.2em;
+  }
+  .nolicense { background: #f4c7c3; }
+  .publicdomain { background: #c6e6c6; }
+  footer {
+    margin-top: 2.5rem;
+    color: var(--muted);
+    font-size: 0.92rem;
+  }
+</style>
+</head>
+<body>
+<main>
+<h1>Forth samples for EditForth</h1>
+<p class="lede">These are Forth sources to port. Nothing here has been converted. EditForth already has Lisp, Pascal, Julia, big integers, fixed-point, benchmarks, and the graphics samples, so this list stays outside that set.</p>
+<div class="note">
+<p>Licenses are whatever each file actually says. A private port for study is a different question from shipping a port inside EditForth. GPL and AGPL sources need a close look before they go into the app. A repository with no license file is marked <span class="nolicense">** No license file, Copyrighted **</span>. A public-domain dedication (CC0 or the Unlicense) is marked <span class="publicdomain">public domain</span>.</p>
+</div>
+<p>A second copy of this page is in the Downloads folder, so replacing the EditForth tree does not remove the list.</p>
+
+<h2>Languages written in Forth</h2>
+<ol>
+<li><a href="https://github.com/schani/forthlisp">Lisp in Forth</a> — Mark Probst. Pairs, lambda, cond. <span class="nolicense">** No license file, Copyrighted **</span> This is the program already ported as <code>lisp.fth</code>.</li>
+<li><a href="https://github.com/chmykh/apl-life">APL, then Conway’s Life in that APL</a> — arrays, closures, and an APL-to-Forth translator in one file, <code>apl-life.fs</code>. GPL-2.0.</li>
+<li><a href="https://github.com/dicpeynado/prolog-in-forth">Odette’s Prolog virtual machine</a> — <code>prolog.forth</code>, with the paper <code>Compiling_Prolog_to_Forth.pdf</code> beside it. <span class="nolicense">** No license file, Copyrighted **</span></li>
+<li><a href="https://github.com/wert310/forth-lisp">A Prolog compiler written in a Lisp written in Forth</a> — three languages stacked. <span class="nolicense">** No license file, Copyrighted **</span></li>
+<li><a href="https://github.com/pzembrod/cc64">cc64, a small-C compiler</a> — Forth source under <code>src/</code> and <code>forth/</code>, targeting the 6502. BSD-style license in <code>COPYING</code>.</li>
+<li><a href="https://github.com/ams-hackers/gbforth/tree/main/examples/brainfuck">Brainfuck interpreter</a> — MIT, as part of gbforth.</li>
+<li><a href="https://github.com/w-k/bf-forth">Brainfuck interpreter</a> — short standalone. <span class="nolicense">** No license file, Copyrighted **</span></li>
+<li><a href="https://github.com/tlvb/brainforth">Brainfuck compiled into Forth words</a>. <span class="nolicense">** No license file, Copyrighted **</span></li>
+<li><a href="https://github.com/larsbrinkhoff/fmacs">fmacs, an Emacs-like block editor</a> — kill ring, <code>M-x</code>, evaluate Forth with <code>M-:</code>. GPL-3.0. It expects lbForth’s block model.</li>
+<li><a href="https://github.com/kragen/stoneknifeforth">StoneKnifeForth</a> — the compiler that rebuilds itself. <code>tinyboot1.tbf1</code> and <code>onescreen.tbf1</code>. <span class="publicdomain">public domain</span> (CC0).</li>
+<li><a href="https://github.com/larsbrinkhoff/lbForth">lbForth</a> — the Forth system is itself a metacompiler written in Forth. GPL-3.0.</li>
+<li><a href="https://github.com/openbios/openfirmware">OpenFirmware</a> — device tree, FCode, and the machine’s boot firmware, written in Forth. The README says most files are MIT, Sun’s core is a BSD variant, and a few outside C files are GPL.</li>
+</ol>
+
+<h2>Games and puzzles</h2>
+<p>Krishna Myneni’s <a href="https://github.com/mynenik/kForth-32/tree/master/forth-src">kForth-32 <code>forth-src</code> tree</a> is the densest collection. The repository license is AGPL-3.0. Many of the game files are older ports and carry their own notices, which are the ones that matter.</p>
+<ol start="13">
+<li><a href="https://github.com/mynenik/kForth-32/blob/master/forth-src/games/eliza.4th">ELIZA</a> — Marcel Hendrix, ANS Forth. No grant in the header.</li>
+<li><a href="https://github.com/mynenik/kForth-32/blob/master/forth-src/games/shrdlu.4th">SHRDLU / Blockworld</a> — a blocks world you can ask about and rearrange. Marcel Hendrix.</li>
+<li><a href="https://github.com/mynenik/kForth-32/blob/master/forth-src/games/gps.4th">General Problem Solver</a> — Newell and Simon, via Norvig, ported to Forth 200x structures.</li>
+<li><a href="https://github.com/mynenik/kForth-32/blob/master/forth-src/games/corewars.4th">Core War</a> — a Redcode assembler plus the MARS arena. Header says Copyright 1986 Laboratory Microsystems.</li>
+<li><a href="https://github.com/mynenik/kForth-32/blob/master/forth-src/games/tetris.4th">Tetris for a terminal</a> — Dirk Zoller, 1994. The header says to copy and share it, and to keep the notice.</li>
+<li><a href="https://github.com/mynenik/kForth-32/blob/master/forth-src/games/sudoku.4th">Sudoku solver</a> — from comp.lang.forth, 2005. No formal license in the file.</li>
+<li><a href="https://github.com/mynenik/kForth-32/blob/master/forth-src/games/life.4th">Life</a>.</li>
+<li><a href="https://github.com/mynenik/kForth-32/blob/master/forth-src/games/life-telugu.4th">Life, with Telugu output</a>.</li>
+<li><a href="https://github.com/mynenik/kForth-32/blob/master/forth-src/games/animal.4th">Animal guessing</a> and <a href="https://github.com/mynenik/kForth-32/blob/master/forth-src/games/animal2.4th">a second version</a>.</li>
+<li><a href="https://github.com/mynenik/kForth-32/blob/master/forth-src/games/hanoi.4th">Towers of Hanoi</a>.</li>
+<li><a href="https://github.com/mynenik/kForth-32/blob/master/forth-src/games/pentomino.4th">Pentominoes</a>.</li>
+<li><a href="https://github.com/mynenik/kForth-32/blob/master/forth-src/games/queens.4th">N queens</a>.</li>
+<li><a href="https://github.com/mynenik/kForth-32/blob/master/forth-src/games/strek.4th">Star Trek</a>.</li>
+<li><a href="https://github.com/mynenik/kForth-32/blob/master/forth-src/games/magic.4th">Magic</a>.</li>
+<li><a href="https://github.com/mynenik/kForth-32/blob/master/forth-src/games/react.4th">A reaction demo</a>.</li>
+<li><a href="https://github.com/mynenik/kForth-32/blob/master/forth-src/games/chessboard.4th">Chessboard drawing</a>.</li>
+<li><a href="https://github.com/mynenik/kForth-32/blob/master/forth-src/games/tscp.4th">TSCP chess</a> — Ian Osgood’s Forth port. The file itself says the copyright notice disagrees with Tom Kerrigan’s terms. Read that header before using it. <a href="https://github.com/mynenik/kForth-32/blob/master/forth-src/games/tscp-tgfx.4th">Text-graphics front end</a>.</li>
+</ol>
+<p>gbforth examples are MIT and aimed at the Game Boy. The game logic is what ports. <a href="https://gbforth.org/examples.html">Index</a>, <a href="https://github.com/ams-hackers/gbforth/tree/main/examples">sources</a>.</p>
+<ol start="30">
+<li><a href="https://github.com/ams-hackers/gbforth/tree/main/examples/10-print">10 PRINT</a>.</li>
+<li><a href="https://github.com/ams-hackers/gbforth/tree/main/examples/aces-up">Aces Up</a>.</li>
+<li><a href="https://github.com/ams-hackers/gbforth/tree/main/examples/happy-birthday">Happy Birthday, with the music library</a>.</li>
+<li><a href="https://github.com/ams-hackers/gbforth/tree/main/examples/sha256">SHA-256</a>.</li>
+<li><a href="https://github.com/ams-hackers/gbforth/tree/main/examples/simon">Simon</a>.</li>
+<li><a href="https://github.com/ams-hackers/gbforth/tree/main/examples/sokoban">Sokoban</a> — Paysan’s Gforth Sokoban, moved onto the Game Boy.</li>
+<li><a href="https://github.com/ams-hackers/gbforth/tree/main/examples/synth">Synth</a>.</li>
+</ol>
+<p><a href="https://github.com/JohnEarnest/Mako">Mako</a> is a small fantasy console whose games are written in a Forth dialect. License is WTFPL. Hardware calls stay behind; the game source is under <code>games/</code> and <code>demos/</code>.</p>
+<ol start="37">
+<li><a href="https://github.com/JohnEarnest/Mako/tree/master/games/Aldez">Aldez</a>.</li>
+<li><a href="https://github.com/JohnEarnest/Mako/tree/master/games/Cardboard">Cardboard</a>.</li>
+<li><a href="https://github.com/JohnEarnest/Mako/tree/master/games/CleanSweep">CleanSweep</a>.</li>
+<li><a href="https://github.com/JohnEarnest/Mako/tree/master/games/Deep">Deep</a>.</li>
+<li><a href="https://github.com/JohnEarnest/Mako/tree/master/games/Five">Five</a>.</li>
+<li><a href="https://github.com/JohnEarnest/Mako/tree/master/games/Pentris">Pentris</a>.</li>
+<li><a href="https://github.com/JohnEarnest/Mako/tree/master/games/Pong">Pong</a>.</li>
+<li><a href="https://github.com/JohnEarnest/Mako/tree/master/games/Salad">Salad</a>.</li>
+<li><a href="https://github.com/JohnEarnest/Mako/tree/master/games/Sokoban">Sokoban</a>.</li>
+<li><a href="https://github.com/JohnEarnest/Mako/tree/master/games/Warrior">Warrior</a> and <a href="https://github.com/JohnEarnest/Mako/tree/master/games/Warrior2">Warrior2</a>.</li>
+<li><a href="https://github.com/JohnEarnest/Mako/tree/master/games/Webscape">Webscape</a>.</li>
+<li><a href="https://github.com/JohnEarnest/Mako/blob/master/games/Worm.fs">Worm</a>.</li>
+<li><a href="https://github.com/JohnEarnest/Mako/tree/master/games/Yar">Yar</a>.</li>
+<li><a href="https://github.com/JohnEarnest/Mako/tree/master/demos/Chip8">Chip-8 emulator</a>, <a href="https://github.com/JohnEarnest/Mako/tree/master/demos/Editor">editor</a>, <a href="https://github.com/JohnEarnest/Mako/tree/master/demos/Swarm">swarm</a>, <a href="https://github.com/JohnEarnest/Mako/tree/master/demos/OpenWorld">open world</a>.</li>
+</ol>
+<ol start="51">
+<li><a href="https://github.com/savetz/worms">Worms?</a> — David S. Maynard, 1983, original Forth screens for the Atari 8-bit and the C64. MIT.</li>
+<li><a href="https://github.com/chipwits/chipwits-forth">ChipWits</a> — Doug Sharp’s original Forth for the Macintosh, C64, and Apple II, released for the 40th anniversary. CC BY-SA 4.0. The sources are disk images, so this one is archaeology first.</li>
+</ol>
+
+<h2>Servers, music, graphics, and other machines</h2>
+<p>Gforth programs below are GPL-3.0, same as the rest of <a href="https://github.com/forthy42/gforth">the Gforth tree</a>.</p>
+<ol start="53">
+<li><a href="https://github.com/forthy42/gforth/blob/master/sokoban.fs">Sokoban, 50 levels</a> — Anton Ertl and Bernd Paysan. ANS Forth, case-insensitive names.</li>
+<li><a href="https://github.com/forthy42/gforth/blob/master/httpd.fs">A small HTTP server</a>.</li>
+<li><a href="https://github.com/forthy42/gforth/blob/master/regexp.fs">Regular expressions</a>.</li>
+<li><a href="https://github.com/forthy42/gforth/blob/master/fft.fs">FFT</a>.</li>
+<li><a href="https://github.com/forthy42/gforth/blob/master/mini-oof.fs">mini-oof</a> and <a href="https://github.com/forthy42/gforth/blob/master/moof-exm.fs">its button example</a>. There is also <a href="https://github.com/forthy42/gforth/blob/master/mini-oof2.fs">mini-oof2</a>.</li>
+<li><a href="https://github.com/forthy42/gforth/blob/master/objects.fs">objects.fs</a> with <a href="https://github.com/forthy42/gforth/blob/master/objexamp.fs">objexamp.fs</a>, and the older <a href="https://github.com/forthy42/gforth/blob/master/oof.fs">oof.fs</a>.</li>
+<li><a href="https://github.com/forthy42/gforth/blob/master/complex.fs">Complex numbers</a>, <a href="https://github.com/forthy42/gforth/blob/master/matrix.fs">matrices</a>, <a href="https://github.com/forthy42/gforth/blob/master/csv.fs">CSV</a>, <a href="https://github.com/forthy42/gforth/blob/master/hash.fs">hash</a>, <a href="https://github.com/forthy42/gforth/blob/master/closures.fs">closures</a>, <a href="https://github.com/forthy42/gforth/blob/master/tasker.fs">cooperative tasks</a>.</li>
+<li><a href="https://github.com/forthy42/gforth/blob/master/heartbleed.fs">heartbleed.fs</a> — the bug, written out in Forth.</li>
+<li><a href="https://github.com/forthy42/gforth/tree/master/minos2">MINOS2</a> — Paysan’s GUI. Worth lifting as ideas: <a href="https://github.com/forthy42/gforth/blob/master/minos2/widgets.fs">widgets</a>, <a href="https://github.com/forthy42/gforth/blob/master/minos2/md-viewer.fs">a Markdown viewer</a>, <a href="https://github.com/forthy42/gforth/blob/master/minos2/plot.fs">plot</a>, <a href="https://github.com/forthy42/gforth/blob/master/minos2/presentation.fs">presentations</a>, <a href="https://github.com/forthy42/gforth/blob/master/minos2/jpeg-exif.fs">JPEG EXIF</a>, <a href="https://github.com/forthy42/gforth/blob/master/minos2/gl-terminal.fs">a GL terminal</a>. The drawing half is tied to the host.</li>
+<li><a href="https://github.com/urlysses/1991">1991, a web framework</a> — routes, templates, MIME types, in <code>1991.fs</code>. <a href="https://github.com/urlysses/1991/tree/1991/examples">Example app</a>. <span class="publicdomain">public domain</span> (the Unlicense text).</li>
+<li><a href="https://github.com/philburk/hmsl">HMSL</a> — Hierarchical Music Specification Language. Shapes, Markov chains, MIDI, live coding. Apache-2.0. Pieces are under <code>hmsl/pieces</code>.</li>
+<li><a href="https://github.com/Anding/Minimal_IP">A minimal UDP/IP stack</a> — written for the N.I.G.E. Machine. <code>network.f</code> is the part to read. GPL-3.0.</li>
+<li><a href="https://github.com/jkotlinski/durexforth/tree/master/forth">durexForth demos</a> — MIT, C64-specific around the edges. <a href="https://github.com/jkotlinski/durexforth/blob/master/forth/fractals.fs">Fractals</a>, <a href="https://github.com/jkotlinski/durexforth/blob/master/forth/turtle.fs">turtle graphics</a>, <a href="https://github.com/jkotlinski/durexforth/blob/master/forth/mml.fs">music macro language</a> and <a href="https://github.com/jkotlinski/durexforth/blob/master/forth/mmldemo.fs">its demo</a>, <a href="https://github.com/jkotlinski/durexforth/blob/master/forth/sid.fs">SID</a>, <a href="https://github.com/jkotlinski/durexforth/blob/master/forth/spritedemo.fs">sprites</a>.</li>
+<li><a href="https://github.com/flagxor/ueforth/tree/main/examples">ueForth examples</a> — Apache-2.0. <a href="https://github.com/flagxor/ueforth/blob/main/examples/heart_game.fs">A heart game</a>, <a href="https://github.com/flagxor/ueforth/blob/main/examples/heart_graph.fs">heart graph</a>, <a href="https://github.com/flagxor/ueforth/blob/main/examples/httpd_sample.fs">HTTP sample</a>, <a href="https://github.com/flagxor/ueforth/tree/main/examples/infix">infix</a>, <a href="https://github.com/flagxor/ueforth/blob/main/examples/bezier_test.fs">Bézier</a>, <a href="https://github.com/flagxor/ueforth/blob/main/examples/udp.fs">UDP</a>, <a href="https://github.com/flagxor/ueforth/blob/main/examples/complex.fs">complex</a>.</li>
+<li><a href="https://github.com/zeroflag/punyforth">punyForth extras</a> — <span class="publicdomain">public domain</span> (CC0). <a href="https://github.com/zeroflag/punyforth/tree/master/contrib/mqtt">MQTT</a> and <a href="https://github.com/zeroflag/punyforth/tree/master/contrib/worldclock">a world clock</a>, both aimed at the ESP8266.</li>
+</ol>
+
+<h2>Science, and the odd kForth programs</h2>
+<p>The <a href="https://github.com/petarkabashki/The-Forth-Scientific-Library/tree/master/fslib">Forth Scientific Library</a> is ANS Forth, one algorithm per file. There is no single public-domain grant. Each file has its own notice. The <a href="https://www.taygeta.com/fsl/scilib.html">Taygeta index</a> matches this tree. Hartley is Copyright 1994 Everett F. Carter, usable for any application if the notice stays. <code>big.fth</code> is Leonard Zettel, 1996, and may be copied or sold if you accept liability and mark changes. ISAAC may be used freely if credit is kept.</p>
+<ol start="68">
+<li><a href="https://github.com/petarkabashki/The-Forth-Scientific-Library/blob/master/fslib/hartley.seq">Fast Hartley transform</a>.</li>
+<li><a href="https://github.com/petarkabashki/The-Forth-Scientific-Library/blob/master/fslib/dfourier.seq">Direct Fourier</a> and <a href="https://github.com/petarkabashki/The-Forth-Scientific-Library/blob/master/fslib/ffourier.seq">radix-2 FFT</a>.</li>
+<li><a href="https://github.com/petarkabashki/The-Forth-Scientific-Library/blob/master/fslib/walsh.fth">Fast Walsh transform</a>.</li>
+<li><a href="https://github.com/petarkabashki/The-Forth-Scientific-Library/blob/master/fslib/big.fth">Big signed-magnitude arithmetic</a>.</li>
+<li><a href="https://github.com/petarkabashki/The-Forth-Scientific-Library/blob/master/fslib/isaac.fth">ISAAC</a>, <a href="https://github.com/petarkabashki/The-Forth-Scientific-Library/blob/master/fslib/r250.seq">R250</a>, <a href="https://github.com/petarkabashki/The-Forth-Scientific-Library/blob/master/fslib/ran4.seq">RAN4</a>, <a href="https://github.com/petarkabashki/The-Forth-Scientific-Library/blob/master/fslib/randdist.fth">distributions</a>.</li>
+<li><a href="https://github.com/petarkabashki/The-Forth-Scientific-Library/blob/master/fslib/quaternions.f">Quaternions</a>.</li>
+<li><a href="https://github.com/petarkabashki/The-Forth-Scientific-Library/blob/master/fslib/amoeba.seq">Amoeba, simplex minimization</a>.</li>
+<li><a href="https://github.com/petarkabashki/The-Forth-Scientific-Library/blob/master/fslib/svd.seq">Singular value decomposition</a> and <a href="https://github.com/petarkabashki/The-Forth-Scientific-Library/blob/master/fslib/gaussj.seq">Gauss-Jordan</a>.</li>
+<li><a href="https://github.com/petarkabashki/The-Forth-Scientific-Library/blob/master/fslib/runge4.seq">Runge-Kutta</a> and <a href="https://github.com/petarkabashki/The-Forth-Scientific-Library/blob/master/fslib/levmarq.seq">Levenberg-Marquardt</a>.</li>
+<li><a href="https://github.com/petarkabashki/The-Forth-Scientific-Library/blob/master/fslib/mcint.f">Monte Carlo integration</a>.</li>
+<li><a href="https://github.com/petarkabashki/The-Forth-Scientific-Library/blob/master/fslib/sunday.seq">Sunday quicksearch</a>.</li>
+<li><a href="https://github.com/petarkabashki/The-Forth-Scientific-Library/blob/master/fslib/dates.seq">Julian day</a>.</li>
+<li><a href="https://github.com/petarkabashki/The-Forth-Scientific-Library/blob/master/fslib/gamma.seq">Gamma</a>, <a href="https://github.com/petarkabashki/The-Forth-Scientific-Library/blob/master/fslib/logistic.seq">logistic map function</a>, <a href="https://github.com/petarkabashki/The-Forth-Scientific-Library/blob/master/fslib/erf.fs">error function</a>.</li>
+<li><a href="https://github.com/petarkabashki/The-Forth-Scientific-Library/blob/master/fslib/vulgar.fth">Rational arithmetic</a>.</li>
+<li><a href="https://github.com/petarkabashki/The-Forth-Scientific-Library/blob/master/fslib/shanks.fth">Shanks series transform</a>, <a href="https://github.com/petarkabashki/The-Forth-Scientific-Library/blob/master/fslib/permcomb.fth">permutations</a>, <a href="https://github.com/petarkabashki/The-Forth-Scientific-Library/blob/master/fslib/hilbert.seq">Hilbert matrices</a>.</li>
+<li><a href="https://github.com/petarkabashki/The-Forth-Scientific-Library/blob/master/fslib/elip.seq">Elliptic integrals</a>, <a href="https://github.com/petarkabashki/The-Forth-Scientific-Library/blob/master/fslib/sph_bes.seq">spherical Bessel</a>, <a href="https://github.com/petarkabashki/The-Forth-Scientific-Library/blob/master/fslib/pcylfun.seq">parabolic cylinder functions</a>.</li>
+</ol>
+<p><a href="https://github.com/Lehs/ANS-Forth-libraries">Lars Ljungberg’s libraries</a> say no copyright is claimed, and also say “BSD licence 2017.” The README says free to use.</p>
+<ol start="84">
+<li><a href="https://github.com/Lehs/ANS-Forth-libraries/blob/master/tautologies.4th">Tautology checker</a>.</li>
+<li><a href="https://github.com/Lehs/ANS-Forth-libraries/blob/master/calendar.4th">Calendar</a>.</li>
+<li><a href="https://github.com/Lehs/ANS-Forth-libraries/blob/master/nestedsets.4th">Nested sets</a> and <a href="https://github.com/Lehs/ANS-Forth-libraries/blob/master/alphasets.4th">string sets</a>.</li>
+<li><a href="https://github.com/Lehs/ANS-Forth-libraries/blob/master/gaussian.4th">Gaussian integers</a> and <a href="https://github.com/Lehs/ANS-Forth-libraries/blob/master/numbertheory.4th">number theory</a>.</li>
+<li><a href="https://github.com/Lehs/ANS-Forth-libraries/blob/master/primecounting.4th">Prime counting</a>.</li>
+<li><a href="https://github.com/Lehs/ANS-Forth-libraries/blob/master/stringstack.4th">String stack</a>.</li>
+<li><a href="https://github.com/Lehs/ANS-Forth-libraries/blob/master/bigintegers.4th">Big integers</a>, <a href="https://github.com/Lehs/ANS-Forth-libraries/blob/master/signedbig.4th">signed big integers</a>, and <a href="https://github.com/Lehs/ANS-Forth-libraries/blob/master/bigfloats.4th">big floats</a>.</li>
+</ol>
+<p>Back in kForth, still under the AGPL repository license plus each file’s own header:</p>
+<ol start="91">
+<li><a href="https://github.com/mynenik/kForth-32/blob/master/forth-src/atrial-fib.4th">Atrial fibrillation model</a>.</li>
+<li><a href="https://github.com/mynenik/kForth-32/blob/master/forth-src/ml/backprop.4th">Backpropagation</a>, <a href="https://github.com/mynenik/kForth-32/blob/master/forth-src/ml/ocr.4th">OCR</a>, and <a href="https://github.com/mynenik/kForth-32/blob/master/forth-src/mlp-telugu.4th">a Telugu perceptron</a>.</li>
+<li><a href="https://github.com/mynenik/kForth-32/blob/master/forth-src/poetry-reader.4th">Poetry reader</a>.</li>
+<li><a href="https://github.com/mynenik/kForth-32/blob/master/forth-src/qm/epr-sim.4th">EPR experiment</a>, <a href="https://github.com/mynenik/kForth-32/blob/master/forth-src/qm/schr1d.4th">1-D Schrödinger</a>, <a href="https://github.com/mynenik/kForth-32/blob/master/forth-src/qm/H-atom.4th">hydrogen atom</a>, <a href="https://github.com/mynenik/kForth-32/blob/master/forth-src/qm/hf.4th">Hartree-Fock</a>, <a href="https://github.com/mynenik/kForth-32/blob/master/forth-src/qm/qcsim.4th">a quantum circuit simulator</a>, <a href="https://github.com/mynenik/kForth-32/blob/master/forth-src/qm/sycamore.4th">Sycamore</a>.</li>
+<li><a href="https://github.com/mynenik/kForth-32/blob/master/forth-src/astro/sun.4th">Solar position</a> and <a href="https://github.com/mynenik/kForth-32/blob/master/forth-src/astro/bsc5-reader.4th">the Bright Star Catalog reader</a>.</li>
+<li><a href="https://github.com/mynenik/kForth-32/blob/master/forth-src/speech.4th">Speech</a>, <a href="https://github.com/mynenik/kForth-32/blob/master/forth-src/bifurc-logmap.4th">logistic-map bifurcation</a>, <a href="https://github.com/mynenik/kForth-32/blob/master/forth-src/cavity-modes.4th">cavity modes</a>, <a href="https://github.com/mynenik/kForth-32/blob/master/forth-src/riccati.4th">Riccati</a>, <a href="https://github.com/mynenik/kForth-32/blob/master/forth-src/pde1.4th">two PDE solvers</a>.</li>
+<li><a href="https://github.com/mynenik/kForth-32/blob/master/forth-src/pispigot.4th">Pi spigot</a>, <a href="https://github.com/mynenik/kForth-32/blob/master/forth-src/lz77.4th">LZ77</a>, <a href="https://github.com/mynenik/kForth-32/blob/master/forth-src/arcfour.4th">RC4</a>, <a href="https://github.com/mynenik/kForth-32/blob/master/forth-src/hmac-md5.4th">HMAC-MD5</a>.</li>
+<li><a href="https://github.com/mynenik/kForth-32/blob/master/forth-src/3ds-transform.4th">3D transforms</a>, <a href="https://github.com/mynenik/kForth-32/blob/master/forth-src/fsm-example.4th">finite-state machines</a>, <a href="https://github.com/mynenik/kForth-32/blob/master/forth-src/forth2html.4th">Forth-to-HTML</a>, <a href="https://github.com/mynenik/kForth-32/blob/master/forth-src/read-elf.4th">ELF reader</a>, <a href="https://github.com/mynenik/kForth-32/blob/master/forth-src/server.4th">a small server</a>.</li>
+<li><a href="https://theforth.net/packages">theForthNet package list</a> — small ANS libraries, including coroutines (<code>co</code>), escape continuations (<code>callec</code>), a N.I.G.E. shooter (<code>nige-zapper</code>), vector graphics (<code>forthvector</code>), and a Project Euler 303 solver. Each package names its own license.</li>
+<li><a href="https://rosettacode.org/wiki/Category:Forth">Rosetta Code, Forth category</a> — hundreds of short tasks. Licenses belong to the individual contributors. Useful once the larger programs above are picked over. Same for the <a href="https://www.forth.org/fd/contents.html">Forth Dimensions contents</a>, which is an index of magazine listings, and the <a href="https://www.jupiter-ace.co.uk/">Jupiter Ace archive</a>, whose programs are Z80 Forth.</li>
+</ol>
+<p>The same kForth tree also has <code>eispack/</code>, <code>poems/</code>, <code>daq/</code>, and <code>x11/</code> if the hundred above run out.</p>
+
+<footer>
+<p>Written 10 December 2026. Links were checked when the list was gathered. A program still has to be converted before it will run on EditForth.</p>
+</footer>
+</main>
+</body>
+</html>

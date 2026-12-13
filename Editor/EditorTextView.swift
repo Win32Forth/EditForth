@@ -966,7 +966,7 @@ struct EditorTextView: NSViewRepresentable {
             return event
         }
 
-        /// ⌘/ toggles a leading `\ ` on every line in the selection.
+        /// ⌘/ adds or strips a Forth `\` line comment on every selected line.
         private func tryHandleLineCommentKey(_ event: NSEvent) -> Bool {
             let mods = event.modifierFlags.intersection(.deviceIndependentFlagsMask)
             guard mods.contains(.command),
