@@ -52,6 +52,10 @@ Console stamp `Dec 12, 2026 8:50 PM`.
 - **MACRO.** `Library/Sample/macro.fth` is Wil Baden's MACRO wordset, with a
   no-op `NONDEFERRED` for EditForth. `FROMLIB FLOAD Sample/macro.fth`.
 - **Samples catalog.** `Docs/Samples.html` lists Forth sources to port.
+- **Checked.** `scripts/release.sh` archive, validate, emit-smoke, and dmg:
+  ANS-VALIDATE 395 passed, 0 failed; Hayes `ALL COUNTS ZERO — PASS`;
+  dbg-span PASS; VED64 emit produced `VED64.app`. The disk image was
+  archived again after this line.
 
 ---
 
