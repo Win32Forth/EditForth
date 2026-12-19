@@ -52,6 +52,10 @@ Console stamp `Dec 18, 2026 11:11 PM`.
 - **Setup.** `Docs/Ask-Forth.md` has the Homebrew install, the two-file
   Unsloth Qwen4-35B-A3B UD-IQ4_XS download, and the 24 GB Mac
   `llama-server` command. Do not pass `-ngl 99` on a 24 GB Mac.
+- **Checked.** `scripts/release.sh` archive, validate, emit-smoke, and dmg:
+  ANS-VALIDATE 395 passed, 0 failed; Hayes `ALL COUNTS ZERO — PASS`;
+  dbg-span PASS; VED64 emit produced `VED64.app`. The disk image was
+  archived again after this line.
 
 ---
 
