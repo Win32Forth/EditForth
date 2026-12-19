@@ -1,14 +1,53 @@
 # 64Forth development status
 
-**Current:** **2.9.2** (build **54**) — a week of disk images, four GitHub releases.  
-Disk image `Releases/EditForth-2.9.2-macOS.dmg`. The 2.9.1 image stays.
+**Current:** **2.9.3** (build **55**) — APPSAVE writes an app and keeps the dictionary.  
+Disk image `Releases/EditForth-2.9.3-macOS.dmg`. The 2.9.2 image stays.
+The 2.9.1 image stays.
 The 2.9.0 image stays.
 The 2.8.13 image stays.
 The 2.8.12 image stays.
 Releases keeps disk images from the past week.
-GitHub keeps four releases: v2.9.2, v2.9.1, v2.9.0, and v2.8.13.
+GitHub keeps four releases: v2.9.3, v2.9.2, v2.9.1, and v2.9.0.
 
 **Last updated:** 2026-12-19
+
+---
+
+## v2.9.3 — APPSAVE
+
+**Version strings:** marketing **2.9.3**, build **55**. Disk image
+`Releases/EditForth-2.9.3-macOS.dmg`. Signed with Developer ID and
+notarized by Apple. The 2.9.2 image stays
+(`Releases/EditForth-2.9.2-macOS.dmg`).
+The 2.9.1 image stays (`Releases/EditForth-2.9.1-macOS.dmg`).
+The 2.9.0 image stays (`Releases/EditForth-2.9.0-macOS.dmg`).
+The 2.8.13 image stays (`Releases/EditForth-2.8.13-macOS.dmg`).
+The 2.8.12 image stays (`Releases/EditForth-2.8.12-macOS.dmg`).
+Releases keeps disk images from the past week. GitHub keeps four
+releases: v2.9.3, v2.9.2, v2.9.1, and v2.9.0. The v2.8.13 release page
+is removed. Its disk image stays in Releases while it is inside the week.
+Console stamp `Dec 19, 2026 3:13 PM`.
+
+**Console header stamp:**
+
+```text
+=== 64Forth 2.9.3 === Dec 19, 2026 3:13 PM ===
+```
+
+### Highlights
+
+- **APPSAVE.** `APPSAVE name` writes `name.app` with the current
+  dictionary and no editor. The dictionary is not stripped. The saved
+  app runs `MAIN`. If `MAIN` returns, the Forth console is there. If
+  `MAIN` throws, the console prints `APPSAVE MAIN: exception` and stays.
+  `BYE` quits. `CORES` must be off. The name is one word. `.app` is
+  added when the name has no extension. APPSAVE will not replace the
+  running app. Allocated memory, open files, and graphics windows are
+  not saved. The saved app is ad-hoc signed. It is not notarized.
+  EditForth itself still opens the editor, and AutoLoad is unchanged.
+- **Four GitHub releases.** GitHub keeps v2.9.3, v2.9.2, v2.9.1, and
+  v2.9.0. The v2.8.13 release page is removed. Releases still keeps
+  the 2.8.13 and 2.8.12 disk images while they are inside the week.
 
 ---
 

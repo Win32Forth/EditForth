@@ -3,13 +3,14 @@
 **Public domain.** Headless control so tools (Grok, CI, scripts) can load Forth
 files and capture console output without driving the GUI.
 
-**Status:** shipped (**64Forth 1.1.2+**; current **2.9.2**, build **54**, banner `Dec 19, 2026 9:03 AM`). Disk image
-`Releases/EditForth-2.9.2-macOS.dmg`. The 2.9.1 image stays.
+**Status:** shipped (**64Forth 1.1.2+**; current **2.9.3**, build **55**, banner `Dec 19, 2026 3:13 PM`). Disk image
+`Releases/EditForth-2.9.3-macOS.dmg`. The 2.9.2 image stays.
+The 2.9.1 image stays.
 The 2.9.0 image stays.
 The 2.8.13 image stays.
 The 2.8.12 image stays.
 Releases keeps disk images from the past week.
-GitHub keeps four releases: v2.9.2, v2.9.1, v2.9.0, and v2.8.13. See also
+GitHub keeps four releases: v2.9.3, v2.9.2, v2.9.1, and v2.9.0. See also
 [STATUS.md](STATUS.md) (section **v1.1.2 — agent channel**).
 ## Why
 

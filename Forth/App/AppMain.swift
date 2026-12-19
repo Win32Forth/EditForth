@@ -15,6 +15,10 @@ enum AppMain {
         if AgentChannel.isRequested {
             AgentChannel.runAndExit()
         }
+        if AppSaveImage.isTurnkey {
+            SixtyFourForthApp.main()
+            return
+        }
         if CompanionChannel.isRequested {
             CompanionChannel.run()
             return

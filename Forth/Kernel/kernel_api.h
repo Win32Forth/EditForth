@@ -243,6 +243,17 @@ int64_t host_app_file_path(void *dest, int64_t max);
 int64_t host_app_file_slurp(void *dest, int64_t max, int64_t *out_u);
 int64_t host_app_file_spew(const void *src, int64_t nbytes);
 
+/// (APPSAVE) ( c-addr u -- ior ). 0 = the turnkey app was written.
+int64_t host_appsave(const void *name, int64_t nbytes);
+
+/// Heads are 1280 bytes. See kernel_appsave_query in forth.s.
+int kernel_appsave_query(void *heads);
+void kernel_appsave_view_span(void **ptr, uint64_t *nbytes);
+void kernel_appsave_included_span(void **names, uint64_t *nbytes, uint64_t *count);
+
+/// Eight quads: dict, nbytes, heads, views, view_len, included, included_len, count.
+int kernel_appsave_install(const void *in);
+
 /// \S / \s on the console SOURCE (SOURCE-ID 0): sticky flag for multi-line paste stop.
 /// Returns 1 if set since last call, else 0; always clears the flag (TZForth-style).
 int kernel_take_repl_batch_stop(void);

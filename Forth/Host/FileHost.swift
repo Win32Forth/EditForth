@@ -1367,6 +1367,13 @@ final class FileHost {
     }
 
     private func firstRunDefaultDir() {
+        // A turnkey app must not create or replace Documents/EditForth.
+        if AppSaveImage.isTurnkey {
+            let folder = Bundle.main.bundleURL.deletingLastPathComponent().path
+            logicalCurrentDirectory = folder
+            _ = FileManager.default.changeCurrentDirectoryPath(folder)
+            return
+        }
         if let path = UserDefaults.standard.string(forKey: firstRunDefaultDirKey),
            !path.isEmpty {
             var isDir: ObjCBool = false

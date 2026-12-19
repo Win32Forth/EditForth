@@ -1410,6 +1410,22 @@ XAPP_FILE_SPEW:
 XAPP_FILE_SPEW_END:
     NEXT
 
+// (APPSAVE) ( c-addr u -- ior )  copy this app with the live dictionary, no editor
+    BOOT_WORD "(APPSAVE)", "(APPSAVE) ( c-addr u -- ior ) write a turnkey copy of this app", 0, XAPPSAVE, XAPPSAVE_END
+XAPPSAVE:
+    mov  x1, x20                   // u
+    ldr  x0, [x22], #8             // c-addr
+    ldr  x20, [x22], #8
+    stp  x29, x30, [sp, #-16]!
+    SAVE_VM
+    bl   _host_appsave
+    RESTORE_VM
+    ldp  x29, x30, [sp], #16
+    str  x20, [x22, #-8]!
+    mov  x20, x0                   // ior
+XAPPSAVE_END:
+    NEXT
+
 // int kernel_take_sz_editor_open(void) — legacy sticky; Forth no longer sets it
 .globl _kernel_take_sz_editor_open
 _kernel_take_sz_editor_open:
@@ -1566,6 +1582,261 @@ _kernel_take_fault_flag:
     add  x1, x1, fault_pending@pageoff
     ldr  x0, [x1]
     str  xzr, [x1]
+    ret
+
+// APPSAVE snapshot. Does not modify the VM.
+// Heads buffer (1280 bytes), little-endian:
+//   0 dict base, 8 here, 16 dict limit, 24 last cfa, 32 current,
+//   40 search count, 48 wordlist count, 56 view file count,
+//   64 latest[16], 192 search order[8], 256 wordlist ids[128].
+// int kernel_appsave_query(void *heads) — 0, or 1 when CORES is on.
+.globl _kernel_appsave_query
+_kernel_appsave_query:
+    stp  x29, x30, [sp, #-48]!
+    mov  x29, sp
+    stp  x19, x20, [sp, #16]
+    mov  x19, x0
+    adrp x1, user_dict_area@page
+    add  x1, x1, user_dict_area@pageoff
+    str  x1, [x19]
+    adrp x1, here_ptr@page
+    add  x1, x1, here_ptr@pageoff
+    ldr  x1, [x1]
+    str  x1, [x19, #8]
+    adrp x1, user_dict_size_cell@page
+    add  x1, x1, user_dict_size_cell@pageoff
+    ldr  x1, [x1]
+    str  x1, [x19, #16]
+    adrp x1, last_cfa@page
+    add  x1, x1, last_cfa@pageoff
+    ldr  x1, [x1]
+    str  x1, [x19, #24]
+    adrp x1, current_var@page
+    add  x1, x1, current_var@pageoff
+    ldr  x1, [x1]
+    str  x1, [x19, #32]
+    adrp x1, search_order_n@page
+    add  x1, x1, search_order_n@pageoff
+    ldr  x1, [x1]
+    str  x1, [x19, #40]
+    adrp x1, wordlist_reg_n@page
+    add  x1, x1, wordlist_reg_n@pageoff
+    ldr  x1, [x1]
+    str  x1, [x19, #48]
+    adrp x1, view_file_n@page
+    add  x1, x1, view_file_n@pageoff
+    ldr  x1, [x1]
+    str  x1, [x19, #56]
+    add  x0, x19, #64
+    adrp x1, latest_var@page
+    add  x1, x1, latest_var@pageoff
+    mov  x2, #128
+    bl   _memcpy
+    add  x0, x19, #192
+    adrp x1, search_order@page
+    add  x1, x1, search_order@pageoff
+    mov  x2, #64
+    bl   _memcpy
+    add  x0, x19, #256
+    adrp x1, wordlist_reg@page
+    add  x1, x1, wordlist_reg@pageoff
+    mov  x2, #1024
+    bl   _memcpy
+    adrp x1, cores_var@page
+    add  x1, x1, cores_var@pageoff
+    ldr  x0, [x1]
+    cmp  x0, #0
+    cset x0, ne
+    ldp  x19, x20, [sp, #16]
+    ldp  x29, x30, [sp], #48
+    ret
+
+// void kernel_appsave_view_span(void **ptr, uint64_t *nbytes)
+.globl _kernel_appsave_view_span
+_kernel_appsave_view_span:
+    adrp x2, view_paths@page
+    add  x2, x2, view_paths@pageoff
+    str  x2, [x0]
+    // VIEW_FILE_MAX * VIEW_PATH_MAX (256 * 256). .equ is later in this file.
+    mov  x2, #256
+    mov  x3, #256
+    mul  x2, x2, x3
+    str  x2, [x1]
+    ret
+
+// void kernel_appsave_included_span(void **names, uint64_t *nbytes, uint64_t *count)
+.globl _kernel_appsave_included_span
+_kernel_appsave_included_span:
+    adrp x3, included_names@page
+    add  x3, x3, included_names@pageoff
+    str  x3, [x0]
+    // INCL_MAX * INCL_NAME (64 * 256). .equ is later in this file.
+    mov  x3, #64
+    mov  x4, #256
+    mul  x3, x3, x4
+    str  x3, [x1]
+    adrp x3, included_count@page
+    add  x3, x3, included_count@pageoff
+    ldr  x3, [x3]
+    str  x3, [x2]
+    ret
+
+// int kernel_appsave_install(const kernel_appsave_install_in *in)
+// Overlay a rebased dictionary after kernel_init. 0 = ok, -1 = refuse.
+// The struct is eight quads: dict, nbytes, heads, views, view_len,
+// included names, included_len, included_count.
+.globl _kernel_appsave_install
+_kernel_appsave_install:
+    stp  x29, x30, [sp, #-80]!
+    mov  x29, sp
+    stp  x19, x20, [sp, #16]
+    stp  x21, x22, [sp, #32]
+    stp  x23, x24, [sp, #48]
+    stp  x25, x26, [sp, #64]
+    ldr  x19, [x0]                 // dict bytes
+    ldr  x20, [x0, #8]             // nbytes
+    ldr  x21, [x0, #16]            // heads
+    ldr  x22, [x0, #24]            // views
+    ldr  x23, [x0, #32]            // view len
+    ldr  x24, [x0, #40]            // included names
+    ldr  x25, [x0, #48]            // included len
+    ldr  x26, [x0, #56]            // included count
+    cbz  x20, _kas_fail
+    mov  x0, #256
+    lsl  x0, x0, #20               // USER_DICT_MAX
+    cmp  x20, x0
+    b.hi _kas_fail
+    ldr  x1, [x21, #16]            // dict limit
+    cmp  x1, x0
+    b.hi _kas_fail
+    cmp  x1, x20
+    b.lo _kas_fail
+    ldr  x2, [x21, #40]            // search count
+    cmp  x2, #8
+    b.hi _kas_fail
+    ldr  x3, [x21, #48]            // wordlist count
+    cmp  x3, #128
+    b.hi _kas_fail
+    ldr  x4, [x21, #56]            // view file count
+    cmp  x4, #256                  // VIEW_FILE_MAX
+    b.hi _kas_fail
+    cmp  x26, #64                  // INCL_MAX
+    b.hi _kas_fail
+    adrp x5, user_dict_area@page
+    add  x5, x5, user_dict_area@pageoff
+    ldr  x6, [x21]                 // rebased dict base
+    cmp  x6, x5
+    b.ne _kas_fail
+    ldr  x6, [x21, #8]             // rebased here
+    sub  x7, x6, x5
+    cmp  x7, x20
+    b.ne _kas_fail
+    // Checks passed. Copy the dictionary, then the heads.
+    mov  x0, x5
+    mov  x1, x19
+    mov  x2, x20
+    bl   _memcpy
+    adrp x0, here_ptr@page
+    add  x0, x0, here_ptr@pageoff
+    ldr  x1, [x21, #8]
+    str  x1, [x0]
+    adrp x0, user_dict_size_cell@page
+    add  x0, x0, user_dict_size_cell@pageoff
+    ldr  x1, [x21, #16]
+    str  x1, [x0]
+    adrp x0, last_cfa@page
+    add  x0, x0, last_cfa@pageoff
+    ldr  x1, [x21, #24]
+    str  x1, [x0]
+    adrp x0, current_var@page
+    add  x0, x0, current_var@pageoff
+    ldr  x1, [x21, #32]
+    str  x1, [x0]
+    adrp x0, search_order_n@page
+    add  x0, x0, search_order_n@pageoff
+    ldr  x1, [x21, #40]
+    str  x1, [x0]
+    adrp x0, wordlist_reg_n@page
+    add  x0, x0, wordlist_reg_n@pageoff
+    ldr  x1, [x21, #48]
+    str  x1, [x0]
+    adrp x0, view_file_n@page
+    add  x0, x0, view_file_n@pageoff
+    ldr  x1, [x21, #56]
+    str  x1, [x0]
+    adrp x0, latest_var@page
+    add  x0, x0, latest_var@pageoff
+    add  x1, x21, #64
+    mov  x2, #128
+    bl   _memcpy
+    adrp x0, search_order@page
+    add  x0, x0, search_order@pageoff
+    add  x1, x21, #192
+    mov  x2, #64
+    bl   _memcpy
+    adrp x0, wordlist_reg@page
+    add  x0, x0, wordlist_reg@pageoff
+    add  x1, x21, #256
+    mov  x2, #1024
+    bl   _memcpy
+    mov  x2, #256                  // VIEW_FILE_MAX
+    mov  x3, #256                  // VIEW_PATH_MAX
+    mul  x2, x2, x3
+    cmp  x23, x2
+    b.ls 1f
+    mov  x23, x2
+1:
+    cbz  x22, 2f
+    cbz  x23, 2f
+    adrp x0, view_paths@page
+    add  x0, x0, view_paths@pageoff
+    mov  x1, x22
+    mov  x2, x23
+    bl   _memcpy
+2:
+    adrp x0, view_src_id@page
+    add  x0, x0, view_src_id@pageoff
+    str  xzr, [x0]
+    adrp x0, view_id_sp@page
+    add  x0, x0, view_id_sp@pageoff
+    str  xzr, [x0]
+    adrp x0, multi_var@page
+    add  x0, x0, multi_var@pageoff
+    str  xzr, [x0]
+    adrp x0, cores_var@page
+    add  x0, x0, cores_var@pageoff
+    str  xzr, [x0]
+    mov  x2, #64                   // INCL_MAX
+    mov  x3, #256                  // INCL_NAME
+    mul  x2, x2, x3
+    cmp  x25, x2
+    b.ls 3f
+    mov  x25, x2
+3:
+    cbz  x24, 4f
+    cbz  x25, 4f
+    adrp x0, included_names@page
+    add  x0, x0, included_names@pageoff
+    mov  x1, x24
+    mov  x2, x25
+    bl   _memcpy
+4:
+    adrp x0, included_count@page
+    add  x0, x0, included_count@pageoff
+    str  x26, [x0]
+    adrp x0, include_name_len@page
+    add  x0, x0, include_name_len@pageoff
+    str  xzr, [x0]
+    mov  x0, #0
+    b    _kas_ret
+_kas_fail:
+    mov  x0, #-1
+_kas_ret:
+    ldp  x25, x26, [sp, #64]
+    ldp  x23, x24, [sp, #48]
+    ldp  x21, x22, [sp, #32]
+    ldp  x19, x20, [sp, #16]
+    ldp  x29, x30, [sp], #80
     ret
 
 // int kernel_init(void)

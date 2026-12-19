@@ -2156,6 +2156,9 @@ final class KernelBridge {
 
         let rc = kernel_init()
         isKernelLive = (rc == 0)
+        if isKernelLive {
+            AppSaveImage.installLoadedImage()
+        }
         // Re-install after init in case anything reset dispositions.
         Self.installMemoryFaultHandlers()
         FileHost.shared.releaseIncludeBuffers()

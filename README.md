@@ -7,14 +7,27 @@
 and [64Edit](https://github.com/Win32Forth/64Edit), so those apps can keep
 evolving on their own (including 64Forth remaining a console-first Forth).
 
-**Version:** **2.9.2** (build **54**). Disk image
-`Releases/EditForth-2.9.2-macOS.dmg` (one app). The 2.9.1 image stays:
+**Version:** **2.9.3** (build **55**). Disk image
+`Releases/EditForth-2.9.3-macOS.dmg` (one app). The 2.9.2 image stays:
+`Releases/EditForth-2.9.2-macOS.dmg`. The 2.9.1 image stays:
 `Releases/EditForth-2.9.1-macOS.dmg`. The 2.9.0 image stays:
 `Releases/EditForth-2.9.0-macOS.dmg`. The 2.8.13 image stays:
 `Releases/EditForth-2.8.13-macOS.dmg`. The 2.8.12 image stays:
 `Releases/EditForth-2.8.12-macOS.dmg`. Releases keeps disk images from
-the past week. GitHub keeps four releases: v2.9.2, v2.9.1, v2.9.0, and
-v2.8.13.
+the past week. GitHub keeps four releases: v2.9.3, v2.9.2, v2.9.1, and
+v2.9.0.
+
+**2.9.3:** `APPSAVE name` writes `name.app` with the current dictionary
+and no editor. The dictionary is not stripped. The saved app runs
+`MAIN`. If `MAIN` returns, the Forth console is there. If `MAIN`
+throws, the console prints `APPSAVE MAIN: exception` and stays. `BYE`
+quits. `CORES` must be off. The name is one word. `.app` is added when
+the name has no extension. APPSAVE will not replace the running app.
+Allocated memory, open files, and graphics windows are not saved. The
+saved app is ad-hoc signed. It is not notarized. EditForth itself still
+opens the editor. GitHub keeps v2.9.3, v2.9.2, v2.9.1, and v2.9.0. The
+2.8.13 and 2.8.12 disk images stay in Releases while they are inside
+the week.
 
 **2.9.2:** Releases keeps EditForth disk images from the past week and
 removes older ones. GitHub keeps four EditForth releases. This release

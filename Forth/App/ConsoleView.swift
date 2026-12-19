@@ -57,7 +57,7 @@ extension Notification.Name {
 // Update the date/time stamp only when finishing a change set for a version —
 // just before DMG + commit/push (not on every intermediate build).
 // Format: === 64Forth M.N.P === Mon D, YYYY H:MM AM/PM ===
-private let banner = "=== 64Forth 2.9.2 === Dec 19, 2026 9:03 AM ===\n"
+private let banner = "=== 64Forth 2.9.3 === Dec 19, 2026 3:13 PM ===\n"
 
 struct ConsoleView: View {
     @State private var consoleText = banner
@@ -258,11 +258,23 @@ struct ConsoleView: View {
         keepCursorVisible(followPrompt: true)
 
         // AutoLoad after first frame so onEmit appends reliably (TZForth pattern).
+        // A turnkey app already installed its dictionary and does not AutoLoad.
         DispatchQueue.main.async {
             isProgrammaticConsoleAppend = true
-            _ = kernel.runAutoLoadIfPresent()
-            markProtectedThroughEndOfText()
-            appendPrompt()
+            if AppSaveImage.isTurnkey {
+                if let err = AppSaveImage.loadError {
+                    appendEngineOutput("APPSAVE image failed: \(err)\n")
+                }
+                let st = kernel.evaluate(AppSaveImage.mainCatchLine)
+                markProtectedThroughEndOfText()
+                if st != 1 {
+                    appendPrompt()
+                }
+            } else {
+                _ = kernel.runAutoLoadIfPresent()
+                markProtectedThroughEndOfText()
+                appendPrompt()
+            }
             isProgrammaticConsoleAppend = false
             keepCursorVisible(followPrompt: true)
         }

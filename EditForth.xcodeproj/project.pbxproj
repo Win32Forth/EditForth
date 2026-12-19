@@ -25,6 +25,7 @@
 		B1000018 /* AppOutputHost.swift in Sources */ = {isa = PBXBuildFile; fileRef = B1000119 /* AppOutputHost.swift */; };
 		B1000019 /* FacilityEditorHost.swift in Sources */ = {isa = PBXBuildFile; fileRef = B100011A /* FacilityEditorHost.swift */; };
 		B1000020 /* HyperReindex.swift in Sources */ = {isa = PBXBuildFile; fileRef = B1000120 /* HyperReindex.swift */; };
+		B1000021 /* AppSaveHost.swift in Sources */ = {isa = PBXBuildFile; fileRef = B1000122 /* AppSaveHost.swift */; };
 		EFEDD0CC0000000100000002 /* DockController.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFEDD0CC0000000100000001 /* DockController.swift */; };
 		EFEDD0CC0000000100000012 /* CompanionChannel.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFEDD0CC0000000100000011 /* CompanionChannel.swift */; };
 		EFEDD0CC0000000100000022 /* CompanionMenus.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFEDD0CC0000000100000021 /* CompanionMenus.swift */; };
@@ -44,6 +45,7 @@
 		EFENG00000000000000000E /* AppOutputHost.swift in Sources */ = {isa = PBXBuildFile; fileRef = B1000119 /* AppOutputHost.swift */; settings = {COMPILER_FLAGS = "-default-isolation nonisolated"; }; };
 		EFENG00000000000000000F /* FacilityEditorHost.swift in Sources */ = {isa = PBXBuildFile; fileRef = B100011A /* FacilityEditorHost.swift */; settings = {COMPILER_FLAGS = "-default-isolation nonisolated"; }; };
 		EFENG000000000000000010 /* HyperReindex.swift in Sources */ = {isa = PBXBuildFile; fileRef = B1000120 /* HyperReindex.swift */; settings = {COMPILER_FLAGS = "-default-isolation nonisolated"; }; };
+		EFENG000000000000000014 /* AppSaveHost.swift in Sources */ = {isa = PBXBuildFile; fileRef = B1000122 /* AppSaveHost.swift */; settings = {COMPILER_FLAGS = "-default-isolation nonisolated"; }; };
 		EFENG000000000000000011 /* forth.s in Sources */ = {isa = PBXBuildFile; fileRef = B1000106 /* forth.s */; };
 		EFENG000000000000000012 /* xref.fth in Resources */ = {isa = PBXBuildFile; fileRef = FAE0DA1B30636EA600B77B7C /* xref.fth */; };
 		EFENG000000000000000013 /* ConsoleView.swift in Sources */ = {isa = PBXBuildFile; fileRef = B1000103 /* ConsoleView.swift */; settings = {COMPILER_FLAGS = "-default-isolation nonisolated"; }; };
@@ -86,6 +88,7 @@
 		B1000119 /* AppOutputHost.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppOutputHost.swift; sourceTree = "<group>"; };
 		B100011A /* FacilityEditorHost.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FacilityEditorHost.swift; sourceTree = "<group>"; };
 		B1000120 /* HyperReindex.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HyperReindex.swift; sourceTree = "<group>"; };
+		B1000122 /* AppSaveHost.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppSaveHost.swift; sourceTree = "<group>"; };
 		B1000121 /* System */ = {isa = PBXFileReference; lastKnownFileType = folder; path = System; sourceTree = "<group>"; };
 		EFED17010000000100000001 /* EditForth.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = EditForth.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		EFEDD0CC0000000100000001 /* DockController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DockController.swift; sourceTree = "<group>"; };
@@ -193,6 +196,7 @@
 				B1000119 /* AppOutputHost.swift */,
 				B100011A /* FacilityEditorHost.swift */,
 				B1000120 /* HyperReindex.swift */,
+				B1000122 /* AppSaveHost.swift */,
 			);
 			path = Host;
 			sourceTree = "<group>";
@@ -758,6 +762,7 @@
 				B1000018 /* AppOutputHost.swift in Sources */,
 				B1000019 /* FacilityEditorHost.swift in Sources */,
 				B1000020 /* HyperReindex.swift in Sources */,
+				B1000021 /* AppSaveHost.swift in Sources */,
 				B1000006 /* forth.s in Sources */,
 				FADE85DC306D83330035B509 /* ForthEngine.swift in Sources */,
 			);
@@ -782,6 +787,7 @@
 				EFENG00000000000000000E /* AppOutputHost.swift in Sources */,
 				EFENG00000000000000000F /* FacilityEditorHost.swift in Sources */,
 				EFENG000000000000000010 /* HyperReindex.swift in Sources */,
+				EFENG000000000000000014 /* AppSaveHost.swift in Sources */,
 				EFENG000000000000000011 /* forth.s in Sources */,
 			);
 		};
@@ -796,7 +802,7 @@
 				"CODE_SIGN_IDENTITY[sdk=macosx*]" = "Apple Development";
 				CODE_SIGN_STYLE = Automatic;
 				COMBINE_HIDPI_IMAGES = YES;
-				CURRENT_PROJECT_VERSION = 54;
+				CURRENT_PROJECT_VERSION = 55;
 				DEAD_CODE_STRIPPING = YES;
 				DEVELOPMENT_TEAM = X5YCJL3LJ8;
 				ENABLE_APP_SANDBOX = NO;
@@ -812,7 +818,7 @@
 					"@executable_path/../Frameworks",
 				);
 				MACOSX_DEPLOYMENT_TARGET = 26.6;
-				MARKETING_VERSION = 2.9.2;
+				MARKETING_VERSION = 2.9.3;
 				OTHER_CFLAGS = "-I$(SRCROOT)/Forth/Kernel";
 				PRODUCT_BUNDLE_IDENTIFIER = com.win32forth.SixtyFourForth;
 				PRODUCT_NAME = "$(TARGET_NAME)";
@@ -831,7 +837,7 @@
 				"CODE_SIGN_IDENTITY[sdk=macosx*]" = "Apple Development";
 				CODE_SIGN_STYLE = Automatic;
 				COMBINE_HIDPI_IMAGES = YES;
-				CURRENT_PROJECT_VERSION = 54;
+				CURRENT_PROJECT_VERSION = 55;
 				DEAD_CODE_STRIPPING = YES;
 				DEVELOPMENT_TEAM = X5YCJL3LJ8;
 				ENABLE_APP_SANDBOX = NO;
@@ -847,7 +853,7 @@
 					"@executable_path/../Frameworks",
 				);
 				MACOSX_DEPLOYMENT_TARGET = 26.6;
-				MARKETING_VERSION = 2.9.2;
+				MARKETING_VERSION = 2.9.3;
 				OTHER_CFLAGS = "-I$(SRCROOT)/Forth/Kernel";
 				PRODUCT_BUNDLE_IDENTIFIER = com.win32forth.SixtyFourForth;
 				PRODUCT_NAME = "$(TARGET_NAME)";
@@ -992,7 +998,7 @@
 				CODE_SIGN_ENTITLEMENTS = Forth/64Forth.entitlements;
 				CODE_SIGN_STYLE = Automatic;
 				COMBINE_HIDPI_IMAGES = YES;
-				CURRENT_PROJECT_VERSION = 54;
+				CURRENT_PROJECT_VERSION = 55;
 				DEVELOPMENT_TEAM = X5YCJL3LJ8;
 				ENABLE_APP_SANDBOX = NO;
 				ENABLE_HARDENED_RUNTIME = YES;
@@ -1008,7 +1014,7 @@
 					"@executable_path/../Frameworks",
 				);
 				MACOSX_DEPLOYMENT_TARGET = 26.6;
-				MARKETING_VERSION = 2.9.2;
+				MARKETING_VERSION = 2.9.3;
 				OTHER_CFLAGS = "-I$(SRCROOT)/Forth/Kernel";
 				PRODUCT_BUNDLE_IDENTIFIER = com.Win32Forth.EditForth;
 				PRODUCT_NAME = "$(TARGET_NAME)";
@@ -1030,7 +1036,7 @@
 				CODE_SIGN_ENTITLEMENTS = Forth/64Forth.entitlements;
 				CODE_SIGN_STYLE = Automatic;
 				COMBINE_HIDPI_IMAGES = YES;
-				CURRENT_PROJECT_VERSION = 54;
+				CURRENT_PROJECT_VERSION = 55;
 				DEVELOPMENT_TEAM = X5YCJL3LJ8;
 				ENABLE_APP_SANDBOX = NO;
 				ENABLE_HARDENED_RUNTIME = YES;
@@ -1046,7 +1052,7 @@
 					"@executable_path/../Frameworks",
 				);
 				MACOSX_DEPLOYMENT_TARGET = 26.6;
-				MARKETING_VERSION = 2.9.2;
+				MARKETING_VERSION = 2.9.3;
 				OTHER_CFLAGS = "-I$(SRCROOT)/Forth/Kernel";
 				PRODUCT_BUNDLE_IDENTIFIER = com.Win32Forth.EditForth;
 				PRODUCT_NAME = "$(TARGET_NAME)";

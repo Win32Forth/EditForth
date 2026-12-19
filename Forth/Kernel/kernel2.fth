@@ -907,3 +907,27 @@ $2000000000000000 CONSTANT FLAG_INLINE  \ bit 61 — compile-time inline
   2DUP SWAP U. SPACE U. SPACE
   SWAP - U.
   R> BASE ! ;
+
+DOC" APPSAVE ( name -- ) write name.app with this dictionary and no editor"
+: APPSAVE
+  \ PARSE-NAME, not WORD: WORD keeps only 63 characters and would
+  \ write a shorter path than the one the user typed.
+  PARSE-NAME
+  DUP 0= IF 2DROP ." APPSAVE needs a name" CR EXIT THEN
+  2DUP (APPSAVE) ?DUP IF
+    2DROP DROP ." Cannot write application" CR
+  ELSE
+    ." Application " TYPE ."  written" CR
+  THEN ;
+
+\ Turnkey startup. Compiled IF: an interpreted IF after CATCH faults.
+DOC" APPSAVE-GO ( -- ) run MAIN, or return to the console"
+: APPSAVE-GO
+  S" MAIN" PAD 1+ SWAP DUP >R CMOVE R> PAD C!
+  PAD FIND ?DUP IF
+    DROP CATCH
+    DUP IF ." APPSAVE MAIN: exception " . CR ELSE DROP THEN
+  ELSE
+    DROP
+    ." APPSAVE: no MAIN" CR
+  THEN ;

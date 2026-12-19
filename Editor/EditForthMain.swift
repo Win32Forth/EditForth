@@ -19,6 +19,12 @@ nonisolated enum EditForthMain {
         if AgentChannel.isRequested {
             AgentChannel.runAndExit()
         }
+        // A saved app carries appsave.img. This process does not, so the
+        // editor and the companion stay the normal launch.
+        if AppSaveImage.isTurnkey {
+            AppSaveApp.main()
+            return
+        }
         if CompanionChannel.isRequested {
             CompanionChannel.run()
             return
