@@ -116,7 +116,7 @@ Cloud tags such as `gemma4:31b-cloud` may *feel* better informed; that is **not*
 
 ### Provider backends
 
-Ask Forth **Provider** picker: **Ollama (local)** or **OpenAI-compatible** (`OpenAICompatibleClient` → `/v1/chat/completions`). Default OpenAI-compatible Base URL is SpaceXAI / xAI (`https://api.x.ai/v1`); API key in Keychain or `XAI_API_KEY`. Models stored per provider (`gemma4:e4b` vs `grok-4.7`).
+Ask Forth **Provider** picker: **Ollama (local)**, **llama.cpp (local)** (`llama-server` on `/v1/chat/completions`; setup in `Forth/Resources/Docs/Ask-Forth.md`), or **OpenAI-compatible** (`OpenAICompatibleClient` → `/v1/chat/completions`). Default OpenAI-compatible Base URL is SpaceXAI / xAI (`https://api.x.ai/v1`); API key in Keychain or `XAI_API_KEY`. Models stored per provider (`gemma4:e4b` vs `grok-4.7`). llama.cpp reuses that client with no API key unless the server was started with `--api-key`.
 
 ### Fine-tuning (local, not xAI)
 

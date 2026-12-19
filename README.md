@@ -7,8 +7,9 @@
 and [64Edit](https://github.com/Win32Forth/64Edit), so those apps can keep
 evolving on their own (including 64Forth remaining a console-first Forth).
 
-**Version:** **2.8.12** (build **50**). Disk image
-`Releases/EditForth-2.8.12-macOS.dmg` (one app). The 2.8.11 image stays:
+**Version:** **2.8.13** (build **51**). Disk image
+`Releases/EditForth-2.8.13-macOS.dmg` (one app). The 2.8.12 image stays:
+`Releases/EditForth-2.8.12-macOS.dmg`. The 2.8.11 image stays:
 `Releases/EditForth-2.8.11-macOS.dmg`. The 2.8.10 image stays:
 `Releases/EditForth-2.8.10-macOS.dmg`. The 2.8.9 image stays:
 `Releases/EditForth-2.8.9-macOS.dmg`. The 2.8.8 image stays:
@@ -16,6 +17,16 @@ evolving on their own (including 64Forth remaining a console-first Forth).
 `Releases/EditForth-2.8.7-macOS.dmg`. The 2.8.6 image stays:
 `Releases/EditForth-2.8.6-macOS.dmg`. Images older than 2.8.6 are not in
 this folder.
+
+**2.8.13:** Ask Forth Provider includes **llama.cpp (local)**. It talks
+to `llama-server` on the OpenAI chat route. EditForth does not start the
+server. The starter profile **llama.cpp local** uses
+`http://127.0.0.1:8080/v1`, an empty model (the loaded GGUF), temperature
+0.70, and thinking off. The context menu does not change `-c`. An API
+key is sent only when the server was started with `--api-key`. Library
+search stays on Ollama `nomic-embed-text`. Setup, including a 24 GB Mac
+`llama-server` command, is in `Docs/Ask-Forth.md`. Do not pass `-ngl 99`
+on a 24 GB Mac.
 
 **2.8.12:** Local `.html` files open as Web tabs. Command-click and
 `target=_blank` open a new Web tab. Download to EditForth saves under
@@ -337,8 +348,9 @@ Forth or AskForth are already being used by your company, I will happily
 release my copyright.
 
 **View → Ask Forth** (⌥⌘A) opens a trailing panel. Default provider is local
-**[Ollama](https://ollama.com)**; you can also choose **OpenAI-compatible**
-(SpaceXAI / xAI, LM Studio, etc.). For Ollama, install it and pull a model
+**[Ollama](https://ollama.com)**; you can also choose **llama.cpp (local)**
+(`llama-server`) or **OpenAI-compatible** (SpaceXAI / xAI, LM Studio, etc.).
+For Ollama, install it and pull a model
 before Ask or Agent Enhance Reply will return answers:
 
 ```bash
@@ -347,7 +359,11 @@ ollama pull gemma4:e4b
 
 Leave Ollama running. The panel default is **`gemma4:e4b`**. Other tags that
 work: **`gemma4:12b`** (better answers, much more memory) and
-**`gemma4:31b-cloud`** (fast cloud path — not fully local).
+**`gemma4:31b-cloud`** (fast cloud path — not fully local). llama.cpp is a
+separate provider: install `llama-server`, download a GGUF, and start the
+server yourself. The commands, including a 24 GB Mac example, are in
+[`Forth/Resources/Docs/Ask-Forth.md`](Forth/Resources/Docs/Ask-Forth.md)
+under **llama.cpp (local)**.
 
 Typical use: open **Ask Forth**, ask a question, and watch
 `~/Documents/EditForth/AskForth/AskForth-N.fth` fill as the reply streams.

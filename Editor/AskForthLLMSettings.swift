@@ -12,6 +12,7 @@ import Security
 
 enum AskForthLLMProvider: String, Codable, CaseIterable, Identifiable {
     case ollama
+    case llamaCpp
     case openAICompatible
 
     var id: String { rawValue }
@@ -19,6 +20,7 @@ enum AskForthLLMProvider: String, Codable, CaseIterable, Identifiable {
     var menuTitle: String {
         switch self {
         case .ollama: return "Ollama (local)"
+        case .llamaCpp: return "llama.cpp (local)"
         case .openAICompatible: return "OpenAI-compatible"
         }
     }
@@ -26,6 +28,7 @@ enum AskForthLLMProvider: String, Codable, CaseIterable, Identifiable {
     var shortLabel: String {
         switch self {
         case .ollama: return "Ollama"
+        case .llamaCpp: return "llama.cpp"
         case .openAICompatible: return "OpenAI-compat"
         }
     }
@@ -34,8 +37,30 @@ enum AskForthLLMProvider: String, Codable, CaseIterable, Identifiable {
         switch self {
         case .ollama:
             return "Local Ollama at 127.0.0.1:11434. No API key. Default for offline Ask Forth."
+        case .llamaCpp:
+            return "Local llama-server. Default Base URL http://127.0.0.1:8080/v1. No API key unless you started the server with --api-key. The context window is the server's -c flag, not this menu."
         case .openAICompatible:
             return "HTTP chat completions (OpenAI-compatible). Needs a Base URL and usually an API key (Keychain per profile, or XAI_API_KEY in the environment for SpaceXAI)."
+        }
+    }
+
+    /// Model field placeholder in Models….
+    var modelPlaceholder: String {
+        switch self {
+        case .ollama: return AskForthLLMSettings.defaultOllamaModel
+        case .llamaCpp: return "loaded model"
+        case .openAICompatible: return AskForthLLMSettings.defaultOpenAIModel
+        }
+    }
+
+    var modelHelp: String {
+        switch self {
+        case .ollama:
+            return "Ollama tag you have pulled (e.g. gemma4:e4b)."
+        case .llamaCpp:
+            return "Model id from llama-server /v1/models, usually the GGUF file name. Leave empty to use the model the server already loaded."
+        case .openAICompatible:
+            return "OpenAI-compatible model id or full local MLX path."
         }
     }
 }
@@ -46,7 +71,8 @@ struct AskForthModelProfile: Equatable, Identifiable, Hashable {
     var name: String
     var provider: AskForthLLMProvider
     var model: String
-    /// OpenAI-compatible root only; ignored for Ollama. Empty → SpaceXAI default.
+    /// OpenAI-compatible or llama-server root. Ignored for Ollama.
+    /// Empty OpenAI-compatible → SpaceXAI. Empty llama.cpp → local port 8080.
     var baseURL: String
     /// Sampling temperature sent on each chat request (0 = deterministic … ~2 = wild).
     var temperature: Double
@@ -78,8 +104,9 @@ struct AskForthModelProfile: Equatable, Identifiable, Hashable {
 
     var resolvedBaseURLString: String {
         let trimmed = baseURL.trimmingCharacters(in: .whitespacesAndNewlines)
-        if trimmed.isEmpty { return AskForthLLMSettings.defaultOpenAIBaseURL }
-        return trimmed
+        if !trimmed.isEmpty { return trimmed }
+        if provider == .llamaCpp { return AskForthLLMSettings.defaultLlamaCppBaseURL }
+        return AskForthLLMSettings.defaultOpenAIBaseURL
     }
 
     var resolvedBaseURL: URL {
@@ -93,6 +120,11 @@ struct AskForthModelProfile: Equatable, Identifiable, Hashable {
         switch provider {
         case .ollama:
             return "\(provider.shortLabel) · \(model) · \(temp) · \(ctx) · \(think)"
+        case .llamaCpp:
+            let shown = model.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+                ? "loaded model"
+                : model
+            return "\(provider.shortLabel) · \(shown) · \(resolvedBaseURLString) · \(temp) · \(ctx) · \(think)"
         case .openAICompatible:
             return "\(provider.shortLabel) · \(resolvedBaseURLString) · \(temp) · \(ctx)"
         }
@@ -148,6 +180,9 @@ enum AskForthLLMSettings {
 
     nonisolated static let defaultOllamaModel = "gemma4:e4b"
     nonisolated static let defaultOpenAIModel = "grok-4.7"
+    /// llama-server OpenAI root. Current llama.cpp listens on 9931 unless `--port` is set.
+    /// This profile uses 8080 so it matches `llama-server --port 8080`.
+    nonisolated static let defaultLlamaCppBaseURL = "http://127.0.0.1:8080/v1"
     /// Coding-friendly default (Ollama/OpenAI often default ~0.7–0.8 when unset).
     static let defaultTemperature: Double = 0.3
     static let temperatureRange: ClosedRange<Double> = 0...2
@@ -176,6 +211,7 @@ enum AskForthLLMSettings {
     private static let cannedOllamaName = "Ollama gemma4:e4b"
     private static let cannedSpaceXAIName = "SpaceXAI grok-4.7"
     private static let cannedLocalMLXName = "Local mlx :1234"
+    private static let cannedLlamaCppName = "llama.cpp local"
 
     private static var defaultQwenMLXPath: String {
         FileManager.default.homeDirectoryForCurrentUser
@@ -285,7 +321,11 @@ enum AskForthLLMSettings {
         get {
             let m = activeProfile.model.trimmingCharacters(in: .whitespacesAndNewlines)
             if !m.isEmpty { return m }
-            return activeProfile.provider == .ollama ? defaultOllamaModel : defaultOpenAIModel
+            switch activeProfile.provider {
+            case .ollama: return defaultOllamaModel
+            case .llamaCpp: return ""
+            case .openAICompatible: return defaultOpenAIModel
+            }
         }
         set {
             var p = activeProfile
@@ -359,6 +399,16 @@ enum AskForthLLMSettings {
                 contextTokens: contextTokens,
                 thinking: profile.thinking
             )
+        case .llamaCpp:
+            let profileID = profile.id
+            return OpenAICompatibleClient(
+                baseURL: profile.resolvedBaseURL,
+                apiKeyProvider: { keychainAPIKey(for: profileID) },
+                temperature: temperature,
+                requiresAPIKey: false,
+                thinking: profile.thinking,
+                providerName: "llama.cpp"
+            )
         case .openAICompatible:
             let profileID = profile.id
             return OpenAICompatibleClient(
@@ -411,6 +461,11 @@ enum AskForthLLMSettings {
         let env = ProcessInfo.processInfo.environment["XAI_API_KEY"]?
             .trimmingCharacters(in: .whitespacesAndNewlines)
         return env?.isEmpty == false
+    }
+
+    /// Keychain only. llama.cpp does not fall back to `XAI_API_KEY`.
+    nonisolated static func keychainAPIKey(for profileID: UUID) -> String? {
+        loadAPIKeyFromKeychain(account: keychainAccount(for: profileID))
     }
 
     nonisolated static func hasKeychainAPIKey(for profileID: UUID) -> Bool {
@@ -558,6 +613,8 @@ enum AskForthLLMSettings {
         case .openAICompatible:
             // Prefer the migrated OpenAI profile (same URL/model) over a canned twin.
             activeProfileID = openAI.id
+        case .llamaCpp:
+            break
         }
 
         return list
@@ -596,6 +653,18 @@ enum AskForthLLMSettings {
                 provider: .openAICompatible,
                 model: defaultOpenAIModel,
                 baseURL: defaultOpenAIBaseURL
+            ))
+        }
+
+        if !list.contains(where: { $0.provider == .llamaCpp }) {
+            list.append(AskForthModelProfile(
+                name: cannedLlamaCppName,
+                provider: .llamaCpp,
+                model: "",
+                baseURL: defaultLlamaCppBaseURL,
+                temperature: 0.7,
+                contextTokens: 8_192,
+                thinking: false
             ))
         }
 

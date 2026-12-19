@@ -9,33 +9,44 @@
 import Foundation
 
 struct OpenAICompatibleClient: LLMClient {
-    var providerName: String { "OpenAI-compat" }
+    var providerName: String
 
     var baseURL: URL
     /// Called per request so Keychain / env updates apply without rebuilding the client.
     var apiKeyProvider: @Sendable () -> String?
     /// Sampling temperature (`temperature` field on chat/completions).
     var temperature: Double
+    /// Cloud profiles refuse to call without a key. llama-server does not.
+    var requiresAPIKey: Bool
+    /// When set, sent as `chat_template_kwargs` so Qwen thinking can be turned off.
+    /// Nil leaves the server default (OpenAI-compatible cloud profiles).
+    var thinking: Bool?
 
     init(
         baseURL: URL = URL(string: AskForthLLMSettings.defaultOpenAIBaseURL)!,
         apiKeyProvider: @escaping @Sendable () -> String? = { AskForthLLMSettings.resolveAPIKey() },
-        temperature: Double = AskForthLLMSettings.defaultTemperature
+        temperature: Double = AskForthLLMSettings.defaultTemperature,
+        requiresAPIKey: Bool = true,
+        thinking: Bool? = nil,
+        providerName: String = "OpenAI-compat"
     ) {
         self.baseURL = baseURL
         self.apiKeyProvider = apiKeyProvider
         self.temperature = AskForthLLMSettings.clampTemperature(temperature)
+        self.requiresAPIKey = requiresAPIKey
+        self.thinking = thinking
+        self.providerName = providerName
     }
 
     func ping() async -> Bool {
         // Transport check only. Auth failures (401/400) still mean the host is reachable;
         // the real Ask call surfaces those with the API’s error text.
-        guard let key = apiKeyProvider(), !key.isEmpty else { return false }
-        let url = modelsURL()
-        var request = URLRequest(url: url)
+        let key = apiKeyProvider()
+        if requiresAPIKey, key?.isEmpty != false { return false }
+        var request = URLRequest(url: modelsURL())
         request.httpMethod = "GET"
         request.timeoutInterval = 10
-        request.setValue("Bearer \(key)", forHTTPHeaderField: "Authorization")
+        applyAuthorization(&request, key: key)
         do {
             let (_, response) = try await URLSession.shared.data(for: request)
             // Any HTTP response counts as reachable (including 401 Incorrect API key).
@@ -100,25 +111,35 @@ struct OpenAICompatibleClient: LLMClient {
         stream: Bool,
         onDelta: @escaping @Sendable (String) async -> Void
     ) async throws -> LLMChatMessage {
-        guard let key = apiKeyProvider(), !key.isEmpty else {
+        let key = apiKeyProvider()
+        if requiresAPIKey, key?.isEmpty != false {
             throw LLMClientError.unreachable("no API key — set one in Ask Forth or export XAI_API_KEY")
         }
 
+        let modelID = try await resolvedModelID(model)
         let url = chatCompletionsURL()
         var request = URLRequest(url: url)
         request.httpMethod = "POST"
         request.setValue("application/json", forHTTPHeaderField: "Content-Type")
-        request.setValue("Bearer \(key)", forHTTPHeaderField: "Authorization")
+        applyAuthorization(&request, key: key)
         request.timeoutInterval = 600
 
         var body: [String: Any] = [
-            "model": model,
+            "model": modelID,
             "stream": stream,
             "messages": messages.map { encodeMessage($0) },
             // mlx_lm / LM Studio often default to a short cap; raise for full Forth listings.
             "max_tokens": LLMGenerationLimits.maxCompletionTokens,
             "temperature": temperature
         ]
+        if let thinking {
+            // Qwen3 reads enable_thinking. Qwen4 also reads reasoning_effort.
+            // Off must send both or llama-server keeps the model's default think trace.
+            let kwargs: [String: Any] = thinking
+                ? ["enable_thinking": true]
+                : ["enable_thinking": false, "reasoning_effort": "off"]
+            body["chat_template_kwargs"] = kwargs
+        }
         if let tools, !tools.isEmpty {
             body["tools"] = tools.map { encodeTool($0) }
         }
@@ -131,6 +152,39 @@ struct OpenAICompatibleClient: LLMClient {
     }
 
     // MARK: - URL / encode
+
+    private func applyAuthorization(_ request: inout URLRequest, key: String?) {
+        guard let key, !key.isEmpty else { return }
+        request.setValue("Bearer \(key)", forHTTPHeaderField: "Authorization")
+    }
+
+    /// An empty llama.cpp model id means the GGUF llama-server already loaded.
+    private func resolvedModelID(_ requested: String) async throws -> String {
+        let trimmed = requested.trimmingCharacters(in: .whitespacesAndNewlines)
+        if !trimmed.isEmpty || requiresAPIKey { return trimmed }
+        var request = URLRequest(url: modelsURL())
+        request.httpMethod = "GET"
+        request.timeoutInterval = 10
+        applyAuthorization(&request, key: apiKeyProvider())
+        let data: Data
+        let response: URLResponse
+        do {
+            (data, response) = try await URLSession.shared.data(for: request)
+        } catch {
+            throw LLMClientError.unreachable(error.localizedDescription)
+        }
+        let code = (response as? HTTPURLResponse)?.statusCode ?? -1
+        guard (200...299).contains(code),
+              let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+              let rows = json["data"] as? [[String: Any]],
+              let id = rows.compactMap({ $0["id"] as? String }).first(where: { !$0.isEmpty }) else {
+            throw LLMClientError.badStatus(
+                code,
+                "llama-server has no loaded model. Set Model to the id from /v1/models, or start llama-server with -m."
+            )
+        }
+        return id
+    }
 
     private func chatCompletionsURL() -> URL {
         var base = baseURL.absoluteString

@@ -175,8 +175,37 @@ enum AskForthOllamaBootstrap: Sendable {
             }
             return nil
         }
+        if provider == .llamaCpp {
+            let profile = AskForthLLMSettings.activeProfile
+            let base = profile.resolvedBaseURL
+            let key = AskForthLLMSettings.keychainAPIKey(for: profile.id)
+            if await endpointReachable(base, apiKey: key) {
+                return nil
+            }
+            return "Ask Forth needs llama-server at \(base.absoluteString). Start it before Ask. With no --port, llama-server listens on 9931."
+        }
         // OpenAI-compatible: still mention Ollama when Hybrid Library needs embeds.
         return nil
+    }
+
+    /// GET `{base}/models`. Any HTTP response means the server is up.
+    private nonisolated static func endpointReachable(_ base: URL, apiKey: String?) async -> Bool {
+        var root = base.absoluteString
+        while root.hasSuffix("/") { root.removeLast() }
+        let urlString = root.hasSuffix("/models") ? root : root + "/models"
+        guard let url = URL(string: urlString) else { return false }
+        var request = URLRequest(url: url)
+        request.httpMethod = "GET"
+        request.timeoutInterval = 4
+        if let apiKey, !apiKey.isEmpty {
+            request.setValue("Bearer \(apiKey)", forHTTPHeaderField: "Authorization")
+        }
+        do {
+            let (_, response) = try await URLSession.shared.data(for: request)
+            return response is HTTPURLResponse
+        } catch {
+            return false
+        }
     }
 
     nonisolated static func libraryEmbedSetupBanner(

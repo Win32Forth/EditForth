@@ -1,7 +1,8 @@
 # 64Forth development status
 
-**Current:** **2.8.12** (build **50**) — Web tabs, Forth files, and MACRO.  
-Disk image `Releases/EditForth-2.8.12-macOS.dmg`. The 2.8.11 image stays.
+**Current:** **2.8.13** (build **51**) — llama.cpp.  
+Disk image `Releases/EditForth-2.8.13-macOS.dmg`. The 2.8.12 image stays.
+The 2.8.11 image stays.
 The 2.8.10 image stays.
 The 2.8.9 image stays.
 The 2.8.8 image stays.
@@ -9,7 +10,48 @@ The 2.8.7 image stays.
 The 2.8.6 image stays.
 Images older than 2.8.6 are not in Releases.
 
-**Last updated:** 2026-12-12
+**Last updated:** 2026-12-18
+
+---
+
+## v2.8.13 — llama.cpp
+
+**Version strings:** marketing **2.8.13**, build **51**. Disk image
+`Releases/EditForth-2.8.13-macOS.dmg`. Signed with Developer ID and
+notarized by Apple. The 2.8.12 image stays
+(`Releases/EditForth-2.8.12-macOS.dmg`).
+The 2.8.11 image stays (`Releases/EditForth-2.8.11-macOS.dmg`).
+The 2.8.10 image stays (`Releases/EditForth-2.8.10-macOS.dmg`).
+The 2.8.9 image stays (`Releases/EditForth-2.8.9-macOS.dmg`).
+The 2.8.8 image stays (`Releases/EditForth-2.8.8-macOS.dmg`).
+The 2.8.7 image stays (`Releases/EditForth-2.8.7-macOS.dmg`).
+The 2.8.6 image stays (`Releases/EditForth-2.8.6-macOS.dmg`).
+Images older than 2.8.6 are not in Releases.
+Console stamp `Dec 18, 2026 11:11 PM`.
+
+**Console header stamp:**
+
+```text
+=== 64Forth 2.8.13 === Dec 18, 2026 11:11 PM ===
+```
+
+### Highlights
+
+- **llama.cpp.** Ask Forth Provider includes **llama.cpp (local)**. It talks
+  to `llama-server` on the OpenAI chat route. EditForth does not install
+  llama.cpp, download a GGUF, or start the server.
+- **Starter profile.** **llama.cpp local**: Base URL
+  `http://127.0.0.1:8080/v1`, model empty so Ask uses the loaded GGUF,
+  temperature 0.70, context note 8K, thinking off. The context menu does
+  not change `llama-server -c`. An API key is sent only when the server
+  was started with `--api-key`.
+- **Thinking.** Thinking on sends `enable_thinking`. Thinking off also
+  sends `reasoning_effort` `off`.
+- **Library search.** Hybrid and Semantic embeddings stay on Ollama
+  `nomic-embed-text`.
+- **Setup.** `Docs/Ask-Forth.md` has the Homebrew install, the two-file
+  Unsloth Qwen4-35B-A3B UD-IQ4_XS download, and the 24 GB Mac
+  `llama-server` command. Do not pass `-ngl 99` on a 24 GB Mac.
 
 ---
 

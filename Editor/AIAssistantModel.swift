@@ -255,8 +255,14 @@ final class AIAssistantModel: ObservableObject {
     func refreshAPIKeyStatus(for profileID: UUID? = nil) {
         let id = profileID ?? activeProfileID
         let profile = profiles.first(where: { $0.id == id }) ?? AskForthLLMSettings.activeProfile
-        guard profile.provider == .openAICompatible else {
+        guard profile.provider == .openAICompatible || profile.provider == .llamaCpp else {
             apiKeyStatus = ""
+            return
+        }
+        if profile.provider == .llamaCpp {
+            apiKeyStatus = AskForthLLMSettings.hasKeychainAPIKey(for: id)
+                ? "Key saved in Keychain"
+                : ""
             return
         }
         if AskForthLLMSettings.hasKeychainAPIKey(for: id) {
@@ -274,7 +280,8 @@ final class AIAssistantModel: ObservableObject {
             try AskForthLLMSettings.saveAPIKey(apiKeyDraft, for: id)
             apiKeyDraft = ""
             refreshAPIKeyStatus(for: id)
-            if id == activeProfileID, provider == .openAICompatible {
+            if id == activeProfileID,
+               provider == .openAICompatible || provider == .llamaCpp {
                 client = AskForthLLMSettings.makeClient()
             }
             status = "API key saved."
@@ -582,7 +589,7 @@ final class AIAssistantModel: ObservableObject {
         persistWebSearch()
         persistToolAgent()
         // If the user pasted a key but forgot Save, persist it before the request.
-        if provider == .openAICompatible,
+        if (provider == .openAICompatible || provider == .llamaCpp),
            !apiKeyDraft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
             saveAPIKeyDraft(for: activeProfileID)
         }
@@ -635,6 +642,8 @@ final class AIAssistantModel: ObservableObject {
                     switch providerSnapshot {
                     case .ollama:
                         self.status = "Ollama is not reachable at 127.0.0.1:11434."
+                    case .llamaCpp:
+                        self.status = "llama-server is not reachable at \(baseURLSnapshot). Start it, then Ask again."
                     case .openAICompatible:
                         self.status = "Cannot reach \(baseURLSnapshot) (network). Check Base URL in Models… and connectivity."
                     }
@@ -1284,8 +1293,12 @@ final class AIAssistantModel: ObservableObject {
         let profile = profiles.first(where: { $0.id == activeProfileID })
             ?? AskForthLLMSettings.activeProfile
         let temperature = String(format: "%.2f", profile.temperature)
+        let shownModel = modelName.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+            && profile.provider == .llamaCpp
+            ? "loaded model"
+            : modelName
         return AskForthSession.renderHeader(
-            model: modelName,
+            model: shownModel,
             temperature: temperature,
             settingLines: sessionSettingLines(),
             sessionReference: sessionReference,
@@ -1298,7 +1311,7 @@ final class AIAssistantModel: ObservableObject {
         let profile = profiles.first(where: { $0.id == activeProfileID })
             ?? AskForthLLMSettings.activeProfile
         lines.append("Context window: \(profile.contextTokens)")
-        if profile.provider == .ollama {
+        if profile.provider == .ollama || profile.provider == .llamaCpp {
             lines.append("Thinking: \(profile.thinking ? "on" : "off")")
         }
         lines.append("Stack model: on")

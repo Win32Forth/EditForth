@@ -51,25 +51,138 @@ MIT license.
 Ask Forth talks to a pluggable **`LLMClient`** through **saved model
 profiles**. Use the panel **Model** picker to switch; open **Models…** to add
 or edit name, provider, model id, **Temperature**, **Context window**,
-**Think before answering** (Ollama), Base URL, and per-profile API key.
+**Think before answering** (Ollama and llama.cpp), Base URL, and per-profile API key.
 Temperature defaults to **0.3** (steadier code than typical server defaults
 ~0.7–0.8) and is sent on every Ask / Enhance request. **Context window** is
 Ollama `options.num_ctx`: the token budget for the prompt and the reply
 together. The default is **32K** (32768), which matches `qwen2.5-coder:7b`.
 Choices are **2K, 4K, 8K, 16K, 32K, 64K, and 256K**. **256K** matches
 `qwen3.5:4b`. On this 24 GB Mac, keep `qwen3.8:27b` at **8K** or **16K**.
-OpenAI-compatible calls do not send `num_ctx`. A saved profile with no
+OpenAI-compatible calls do not send `num_ctx`. llama.cpp does not either:
+`llama-server -c` is the window. A saved profile with no
 context field loads as **32K**. The model caption shows the size (for
-example `32K`). **Think before answering** is Ollama's `think` field for
-this profile only, and only when the model lists a thinking capability.
+example `32K`). **Think before answering** is Ollama's `think` field when
+the model lists a thinking capability, and for llama.cpp the
+`chat_template_kwargs` fields `enable_thinking` and `reasoning_effort`.
 New profiles start on, matching `qwen3.5`. A saved profile that turned
 thinking off stays off. A profile with no saved value thinks. Off skips
 the reasoning trace so the context budget stays with the definition and
 the kernel transcript. Models such as `qwen2.5-coder:7b` have no thinking
 control; Ask Forth omits the field so Ollama does not return HTTP 400.
 OpenAI-compatible profiles do not use this switch.
-The AskForth header records `Context window: N`, and for an Ollama
-profile `Thinking: on` or `Thinking: off`.
+The AskForth header records `Context window: N`, and for an Ollama or
+llama.cpp profile `Thinking: on` or `Thinking: off`.
+
+### llama.cpp (local)
+
+Talks to **[llama.cpp](https://github.com/ggml-org/llama.cpp)** `llama-server`
+on the OpenAI chat route (`/v1/chat/completions`). EditForth does not install
+llama.cpp, does not download a GGUF, and does not start the server. Leave the
+Terminal window open while you Ask. **Ctrl-C** in that window stops the server.
+Ask Forth **Stop** only cancels the request EditForth already sent.
+
+The starter profile is **llama.cpp local**. After the server is listening,
+open **Models…** and check it:
+
+- **Provider:** llama.cpp (local)
+- **Model:** leave empty. Ask then uses the GGUF the server already loaded
+  (`/v1/models`).
+- **Temperature:** **0.70** for a Qwen model with thinking off. The profile
+  value is sent on every Ask.
+- **Context window:** **8K**. This menu does not change llama.cpp. The real
+  window is the `-c` you passed to `llama-server`.
+- **Think before answering:** off, matching `--reasoning off` below.
+- **Base URL:** **`http://127.0.0.1:8080/v1`**
+- **API key:** leave empty unless you started the server with `--api-key`.
+
+Then pick **llama.cpp local** in the Ask Forth profile menu. Library
+**Hybrid** and **Semantic** search still use Ollama **`nomic-embed-text`**.
+Only the chat goes to llama-server.
+
+#### Install llama.cpp
+
+On a Mac with Homebrew:
+
+```bash
+brew install llama.cpp
+```
+
+Check that `llama-server` is on your `PATH` (`llama-server --version`). Qwen4
+GGUFs need a recent llama.cpp (Homebrew **1.2.0** loaded the text model
+below). That build ignores the extra MTP draft tensors packed in the file
+(`unused tensor blk.40…`). The model still answers. Speculative decoding is
+not used.
+
+#### Download a GGUF
+
+Any GGUF works. Pass its path to `-m`. If the quant is split, pass the
+`00001` file and keep the other parts in the same folder.
+
+A 24 GB Mac can run Unsloth **Qwen4-35B-A3B** **UD-IQ4_XS** when the n-gram
+table stays on the SSD. Do not `ollama pull` the `qwen4:35b-a3b` tag: that
+copy is about 37 GB and asks for more memory than this Mac has. The Unsloth
+quant is two files, about 32 GB on disk (20.5 GB weights, 11.5 GB n-gram
+table):
+
+```bash
+mkdir -p ~/Models/Qwen4-35B-A3B-GGUF/UD-IQ4_XS
+cd ~/Models/Qwen4-35B-A3B-GGUF/UD-IQ4_XS
+curl -L --fail --retry 8 --retry-all-errors -C - \
+  -o Qwen4-35B-A3B-UD-IQ4_XS-00001-of-00002.gguf \
+  "https://huggingface.co/unsloth/Qwen4-35B-A3B-GGUF/resolve/main/UD-IQ4_XS/Qwen4-35B-A3B-UD-IQ4_XS-00001-of-00002.gguf"
+curl -L --fail --retry 8 --retry-all-errors -C - \
+  -o Qwen4-35B-A3B-UD-IQ4_XS-00002-of-00002.gguf \
+  "https://huggingface.co/unsloth/Qwen4-35B-A3B-GGUF/resolve/main/UD-IQ4_XS/Qwen4-35B-A3B-UD-IQ4_XS-00002-of-00002.gguf"
+```
+
+`-C -` resumes a partial file. The same two files come from
+`unsloth/Qwen4-35B-A3B-GGUF`, folder `UD-IQ4_XS`, if you already use the
+Hugging Face CLI (`hf download`). The vision projector (`mmproj-*.gguf`) is
+a separate download. Ask Forth sends text only, so leave it out.
+
+Quit Ollama, or unload any large model there, before you start llama-server.
+On 24 GB the two cannot hold a model this size at the same time.
+
+#### Start llama-server
+
+Do not pass `-ngl 99` on a 24 GB Mac. That pins every layer on the GPU, turns
+off llama.cpp’s memory fitter, and Metal reports insufficient memory even
+though the process still prints `listening`. A good start has no
+`Insufficient Memory` line, then `listening on http://127.0.0.1:8080`.
+
+```bash
+llama-server \
+  -m ~/Models/Qwen4-35B-A3B-GGUF/UD-IQ4_XS/Qwen4-35B-A3B-UD-IQ4_XS-00001-of-00002.gguf \
+  --jinja -c 8192 --port 8080 \
+  --load-mode mmap --lazy-mode on \
+  -ot "per_layer_token_embd=CPU" \
+  --cpu-moe \
+  --no-repack \
+  --reasoning off \
+  --no-reasoning-preserve
+```
+
+What those flags do:
+
+- `--port 8080` matches the starter Base URL. With no `--port`, current
+  llama-server listens on **9931**. Set Base URL to
+  **`http://127.0.0.1:9931/v1`** in that case.
+- `-c 8192` is the context window. If the first reply still runs out of
+  memory, stop the server and use `-c 4096`.
+- `--load-mode mmap --lazy-mode on` and
+  `-ot "per_layer_token_embd=CPU"` leave the 11.5 GB n-gram table on the SSD
+  until a token needs it. Keep mmap. `--load-mode none` copies those tensors
+  into RAM.
+- `--cpu-moe` keeps the unused experts out of the Metal heap. CPU and GPU
+  share the same 24 GB, so watch Activity Monitor and stop the server if
+  swap climbs.
+- `--reasoning off` matches **Think before answering** off. Qwen’s
+  non-thinking temperature is **0.7**, which the profile sends. Ask Forth
+  does not send `top_p`, `top_k`, or `presence_penalty`.
+
+A single-file GGUF uses the same command with your own `-m` path. You can
+drop `--cpu-moe` and the `-ot` line when the whole file fits without them.
+A server started with `--api-key` needs that same key saved on the profile.
 
 ### Ollama (local)
 
@@ -114,15 +227,16 @@ Uses HTTP **`/v1/chat/completions`**. In **Models…**, set **Base URL**
    `mlx_lm.server`).
 
 First launch migrates your previous Provider / Model / Base URL / key into
-profiles and adds starters **Ollama gemma4:e4b**, **SpaceXAI grok-4.7**, and
+profiles and adds starters **Ollama gemma4:e4b**, **llama.cpp local**,
+**SpaceXAI grok-4.7**, and
 **Local mlx :1234** when appropriate.
 
 Streaming and Tool agent use the same OpenAI tools message shape. Cloud use
 needs network access and incurs provider charges.
 
 **Most users should prefer Ollama or SpaceXAI.** EditForth does not start a
-local MLX/LM Studio process; something else must already be listening on the
-profile’s Base URL.
+local MLX, LM Studio, or llama-server process; something else must already
+be listening on the profile’s Base URL.
 
 ### Advanced: local MLX on port 1234 (`mlx_lm.server`)
 

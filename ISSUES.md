@@ -1,9 +1,19 @@
 # EditForth — issues and solutions
 
-**Baseline:** **2.8.12** / build **50** (disk image
-`Releases/EditForth-2.8.12-macOS.dmg`; the 2.8.11 image stays; the 2.8.10 image
-stays; the 2.8.9 image stays; the 2.8.8 image stays; the 2.8.7 image stays;
-the 2.8.6 image stays).
+**Baseline:** **2.8.13** / build **51** (disk image
+`Releases/EditForth-2.8.13-macOS.dmg`; the 2.8.12 image stays; the 2.8.11 image
+stays; the 2.8.10 image stays; the 2.8.9 image stays; the 2.8.8 image stays;
+the 2.8.7 image stays; the 2.8.6 image stays).
+
+**2.8.13:** Ask Forth Provider includes **llama.cpp (local)**. It talks
+to `llama-server` on the OpenAI chat route. EditForth does not start the
+server. The starter profile **llama.cpp local** uses
+`http://127.0.0.1:8080/v1`, an empty model (the loaded GGUF), temperature
+0.70, and thinking off. The context menu does not change `-c`. An API
+key is sent only when the server was started with `--api-key`. Library
+search stays on Ollama `nomic-embed-text`. Setup, including a 24 GB Mac
+`llama-server` command, is in `Docs/Ask-Forth.md`. Do not pass `-ngl 99`
+on a 24 GB Mac.
 
 **2.8.12:** Local `.html` files open as Web tabs. Command-click and
 `target=_blank` open a new Web tab. Download to EditForth saves under

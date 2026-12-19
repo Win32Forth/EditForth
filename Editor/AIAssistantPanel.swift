@@ -159,9 +159,9 @@ struct AIAssistantPanel: View {
 
                 Agent Enhance Reply runs the latest live section in a headless 64Forth --agent, then replaces that live section. Use INCLUDE in the status strip when you want the session file in the live console. Library defaults to Library/Sample.
 
-                Local Ask needs Ollama (https://ollama.com) running and a chat model (default: ollama pull gemma4:e4b). Library Hybrid/Semantic also needs nomic-embed-text — EditForth downloads that automatically when Ollama is available and builds the Library index in the background.
+                Local Ask needs Ollama (https://ollama.com) running and a chat model (default: ollama pull gemma4:e4b), or llama-server already listening (starter profile: llama.cpp local, http://127.0.0.1:8080/v1). Library Hybrid/Semantic also needs nomic-embed-text — EditForth downloads that automatically when Ollama is available and builds the Library index in the background.
 
-                Pick a saved model profile below (Ollama, SpaceXAI, local mlx, …). Use Models… to add or edit names, base URLs, and per-profile API keys.
+                Pick a saved model profile below (Ollama, llama.cpp, SpaceXAI, local mlx, …). Use Models… to add or edit names, base URLs, and per-profile API keys.
                 """
                 )
                 Spacer()
@@ -749,17 +749,10 @@ private struct AskForthModelsSettingsSheet: View {
                 .help(profile.provider.help)
             }
             labeledField("Model") {
-                TextField(
-                    profile.provider == .ollama
-                        ? AskForthLLMSettings.defaultOllamaModel
-                        : AskForthLLMSettings.defaultOpenAIModel,
-                    text: binding.model
-                )
-                .textFieldStyle(.roundedBorder)
-                .font(.system(.body, design: .monospaced))
-                .help(profile.provider == .ollama
-                      ? "Ollama tag you have pulled (e.g. gemma4:e4b)."
-                      : "OpenAI-compatible model id or full local MLX path.")
+                TextField(profile.provider.modelPlaceholder, text: binding.model)
+                    .textFieldStyle(.roundedBorder)
+                    .font(.system(.body, design: .monospaced))
+                    .help(profile.provider.modelHelp)
             }
             labeledField("Temperature") {
                 HStack(spacing: 10) {
@@ -788,13 +781,24 @@ private struct AskForthModelsSettingsSheet: View {
                 }
                 .labelsHidden()
                 .pickerStyle(.menu)
-                .help("Ollama options.num_ctx. This is the token budget for the prompt and the reply together. 32K matches qwen2.5-coder:7b. 256K matches qwen3.5:4b. On this 24 GB Mac, keep qwen3.8:27b at 8K or 16K. OpenAI-compatible calls do not send this value.")
+                .help("Ollama options.num_ctx. This is the token budget for the prompt and the reply together. 32K matches qwen2.5-coder:7b. 256K matches qwen3.5:4b. On this 24 GB Mac, keep qwen3.8:27b at 8K or 16K. OpenAI-compatible calls do not send this value. llama.cpp uses the -c you passed to llama-server; this menu does not change that.")
             }
-            if profile.provider == .ollama {
+            if profile.provider == .ollama || profile.provider == .llamaCpp {
                 labeledField("Thinking") {
                     Toggle("Think before answering", isOn: binding.thinking)
-                        .help("Sent as Ollama's think field when this model supports thinking. New profiles start on, matching qwen3.5. Off skips the reasoning trace so the context budget stays with the definition and the kernel transcript. Models such as qwen2.5-coder have no thinking control; Ask Forth omits the field so Ollama does not return HTTP 400. OpenAI-compatible profiles do not use this switch.")
+                        .help(profile.provider == .ollama
+                              ? "Sent as Ollama's think field when this model supports thinking. New profiles start on, matching qwen3.5. Off skips the reasoning trace so the context budget stays with the definition and the kernel transcript. Models such as qwen2.5-coder have no thinking control; Ask Forth omits the field so Ollama does not return HTTP 400."
+                              : "Sent to llama-server as chat_template_kwargs. Off sets enable_thinking false and reasoning_effort off, so Qwen does not fill the reply with a reasoning trace. On asks the model to think first.")
                 }
+            }
+            if profile.provider == .llamaCpp {
+                labeledField("Base URL") {
+                    TextField(AskForthLLMSettings.defaultLlamaCppBaseURL, text: binding.baseURL)
+                        .textFieldStyle(.roundedBorder)
+                        .font(.system(.body, design: .monospaced))
+                        .help("llama-server OpenAI root. This profile defaults to http://127.0.0.1:8080/v1. A llama-server started with no --port listens on 9931: set http://127.0.0.1:9931/v1. EditForth does not start the server.")
+                }
+                apiKeyFields(profile, optional: true)
             }
             if profile.provider == .openAICompatible {
                 labeledField("Base URL") {
@@ -803,37 +807,45 @@ private struct AskForthModelsSettingsSheet: View {
                         .font(.system(.body, design: .monospaced))
                         .help("OpenAI-compatible root, e.g. https://api.x.ai/v1 or http://127.0.0.1:1234/v1. For local MLX, start a server first (see Ask-Forth.md): source ~/mlx-forth-venv/bin/activate && python -m mlx_lm.server --model <path> --host 127.0.0.1 --port 1234. An LM Studio chat window alone is not enough.")
                 }
-                labeledField("API key") {
-                    HStack(spacing: 8) {
-                        Group {
-                            if revealAPIKey {
-                                TextField("paste key, then Save", text: $draftKey)
-                            } else {
-                                SecureField("paste key, then Save", text: $draftKey)
-                            }
-                        }
-                        .textFieldStyle(.roundedBorder)
-                        .font(.system(.body, design: .monospaced))
-                        Button(revealAPIKey ? "Hide" : "Show") {
-                            revealAPIKey.toggle()
-                        }
-                        Button("Save") {
-                            saveKey(for: profile.id)
-                        }
-                        .disabled(draftKey.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
-                        Button("Clear") {
-                            clearKey(for: profile.id)
-                        }
-                        .disabled(!AskForthLLMSettings.hasKeychainAPIKey(for: profile.id))
-                    }
-                }
-                if !keyStatus.isEmpty {
-                    Text(keyStatus)
-                        .font(.caption2)
-                        .foregroundStyle(.secondary)
-                }
+                apiKeyFields(profile, optional: false)
             }
             Spacer(minLength: 0)
+        }
+    }
+
+    @ViewBuilder
+    private func apiKeyFields(_ profile: AskForthModelProfile, optional: Bool) -> some View {
+        labeledField(optional ? "API key (optional)" : "API key") {
+            HStack(spacing: 8) {
+                Group {
+                    if revealAPIKey {
+                        TextField("paste key, then Save", text: $draftKey)
+                    } else {
+                        SecureField("paste key, then Save", text: $draftKey)
+                    }
+                }
+                .textFieldStyle(.roundedBorder)
+                .font(.system(.body, design: .monospaced))
+                .help(optional
+                      ? "Only if you started llama-server with --api-key. Leave empty otherwise."
+                      : "Keychain for this profile. SpaceXAI also accepts XAI_API_KEY in the environment.")
+                Button(revealAPIKey ? "Hide" : "Show") {
+                    revealAPIKey.toggle()
+                }
+                Button("Save") {
+                    saveKey(for: profile.id)
+                }
+                .disabled(draftKey.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                Button("Clear") {
+                    clearKey(for: profile.id)
+                }
+                .disabled(!AskForthLLMSettings.hasKeychainAPIKey(for: profile.id))
+            }
+        }
+        if !keyStatus.isEmpty {
+            Text(keyStatus)
+                .font(.caption2)
+                .foregroundStyle(.secondary)
         }
     }
 
@@ -849,14 +861,17 @@ private struct AskForthModelsSettingsSheet: View {
     private func refreshKeyUI() {
         guard let id = selectedID,
               let profile = profiles.first(where: { $0.id == id }),
-              profile.provider == .openAICompatible else {
+              profile.provider == .openAICompatible || profile.provider == .llamaCpp else {
             keyStatus = ""
             return
         }
         if AskForthLLMSettings.hasKeychainAPIKey(for: id) {
             keyStatus = "Key saved in Keychain for this profile"
-        } else if ProcessInfo.processInfo.environment["XAI_API_KEY"]?.isEmpty == false {
+        } else if profile.provider == .openAICompatible,
+                  ProcessInfo.processInfo.environment["XAI_API_KEY"]?.isEmpty == false {
             keyStatus = "No Keychain key — XAI_API_KEY env will be used if set"
+        } else if profile.provider == .llamaCpp {
+            keyStatus = "No API key — fine unless llama-server was started with --api-key"
         } else {
             keyStatus = "No API key for this profile"
         }
@@ -906,9 +921,8 @@ private struct AskForthModelsSettingsSheet: View {
         copy.name = src.name.hasSuffix(" copy") ? src.name : "\(src.name) copy"
         profiles.append(copy)
         selectedID = copy.id
-        if src.provider == .openAICompatible,
-           let key = AskForthLLMSettings.resolveAPIKey(for: src.id),
-           AskForthLLMSettings.hasKeychainAPIKey(for: src.id) {
+        if (src.provider == .openAICompatible || src.provider == .llamaCpp),
+           let key = AskForthLLMSettings.keychainAPIKey(for: src.id) {
             // Copy Keychain secret only when it came from Keychain (not env-only).
             try? AskForthLLMSettings.saveAPIKey(key, for: copy.id)
         }
@@ -933,9 +947,14 @@ private struct AskForthModelsSettingsSheet: View {
         for i in profiles.indices {
             let trimmed = profiles[i].name.trimmingCharacters(in: .whitespacesAndNewlines)
             if trimmed.isEmpty {
-                profiles[i].name = profiles[i].provider == .ollama
-                    ? "Ollama \(profiles[i].model)"
-                    : "OpenAI \(profiles[i].model)"
+                switch profiles[i].provider {
+                case .ollama:
+                    profiles[i].name = "Ollama \(profiles[i].model)"
+                case .llamaCpp:
+                    profiles[i].name = "llama.cpp"
+                case .openAICompatible:
+                    profiles[i].name = "OpenAI \(profiles[i].model)"
+                }
             }
         }
         AskForthLLMSettings.saveProfiles(profiles)
