@@ -46,6 +46,10 @@ Console stamp `Dec 19, 2026 7:38 AM`.
 - **Quiet launch.** With the item checked, the launch check stays quiet
   when GitHub cannot be reached, when there is no release, or when this
   copy is already current. A newer release still offers Install and Later.
+- **Checked.** `scripts/release.sh` archive, validate, emit-smoke, and dmg:
+  ANS-VALIDATE 395 passed, 0 failed; Hayes `ALL COUNTS ZERO — PASS`;
+  dbg-span PASS; VED64 emit produced `VED64.app`. The disk image was
+  archived again after this line.
 
 ---
 
