@@ -7,13 +7,7 @@ files and capture console output without driving the GUI.
 `Releases/EditForth-2.9.1-macOS.dmg`. The 2.9.0 image stays.
 The 2.8.13 image stays.
 The 2.8.12 image stays.
-The 2.8.11 image stays.
-The 2.8.10 image stays.
-The 2.8.9 image stays.
-The 2.8.8 image stays.
-The 2.8.7 image stays.
-The 2.8.6 image stays.
-Images older than 2.8.6 are not in Releases. See also
+Images older than 2.8.12 are not in Releases. See also
 [STATUS.md](STATUS.md) (section **v1.1.2 — agent channel**).
 ## Why
 

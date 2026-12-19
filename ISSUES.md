@@ -2,9 +2,7 @@
 
 **Baseline:** **2.9.1** / build **53** (disk image
 `Releases/EditForth-2.9.1-macOS.dmg`; the 2.9.0 image stays; the 2.8.13 image
-stays; the 2.8.12 image stays; the 2.8.11 image stays; the 2.8.10 image stays;
-the 2.8.9 image stays;
-the 2.8.8 image stays; the 2.8.7 image stays; the 2.8.6 image stays).
+stays; the 2.8.12 image stays). Images older than 2.8.12 are not in Releases.
 
 **2.9.1:** Install downloads the new app into Downloads as
 `EditForth-<version>-macOS.dmg`. The update dialog says so. The disk

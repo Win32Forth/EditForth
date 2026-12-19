@@ -6,13 +6,7 @@ Marketing **2.9.1** / build **53**. Disk image **2.9.1**
 (`Releases/EditForth-2.9.1-macOS.dmg`, one app). The 2.9.0 image stays
 (`Releases/EditForth-2.9.0-macOS.dmg`). The 2.8.13 image stays
 (`Releases/EditForth-2.8.13-macOS.dmg`). The 2.8.12 image stays
-(`Releases/EditForth-2.8.12-macOS.dmg`). The 2.8.11 image stays
-(`Releases/EditForth-2.8.11-macOS.dmg`). The 2.8.10 image stays
-(`Releases/EditForth-2.8.10-macOS.dmg`). The 2.8.9 image stays
-(`Releases/EditForth-2.8.9-macOS.dmg`). The 2.8.8 image stays
-(`Releases/EditForth-2.8.8-macOS.dmg`). The 2.8.7 image stays
-(`Releases/EditForth-2.8.7-macOS.dmg`). The 2.8.6 image stays
-(`Releases/EditForth-2.8.6-macOS.dmg`). Images older than 2.8.6 are not in
+(`Releases/EditForth-2.8.12-macOS.dmg`). Images older than 2.8.12 are not in
 this folder. **EditForth.app** is one app: the editor process and a
 companion process of the same executable. The **64Forth** target remains for
 a standalone Forth app. First public release was **v2.0.0**.
