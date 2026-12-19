@@ -139,6 +139,64 @@ nonisolated enum AppUpdateChecks {
         check(AppUpdatePreference.checksAutomatically(preferenceDefaults), "stored automatic check is on")
         preferenceDefaults.removePersistentDomain(forName: preferenceName)
 
+        let keptRelease = AppUpdateRelease(
+            version: AppVersion.parse("2.9.1")!,
+            downloadURL: URL(string: "https://github.com/Win32Forth/EditForth/releases/download/v2.9.1/EditForth-2.9.1-macOS.dmg")!,
+            byteCount: 3,
+            sha256: "abc"
+        )
+        let downloadsRoot = FileManager.default.temporaryDirectory
+            .appendingPathComponent("editforth-downloads-\(UUID().uuidString)", isDirectory: true)
+        try? FileManager.default.createDirectory(at: downloadsRoot, withIntermediateDirectories: true)
+        let downloads = downloadsRoot.appendingPathComponent("Downloads", isDirectory: true)
+        check(
+            AppUpdateDownload.destination(release: keptRelease, downloads: downloads)?.lastPathComponent == "EditForth-2.9.1-macOS.dmg",
+            "downloads name"
+        )
+        let mismatched = AppUpdateRelease(
+            version: AppVersion.parse("2.9.1")!,
+            downloadURL: URL(string: "https://github.com/Win32Forth/EditForth/releases/download/v2.9.1/EditForth-2.9.0-macOS.dmg")!,
+            byteCount: 3,
+            sha256: "abc"
+        )
+        check(AppUpdateDownload.destination(release: mismatched, downloads: downloads) == nil, "name disagrees with release")
+        do {
+            let incoming = downloadsRoot.appendingPathComponent("incoming.dmg")
+            try Data("old".utf8).write(to: incoming)
+            let placed = try AppUpdateDownload.placeVerifiedDownload(incoming, release: keptRelease, downloads: downloads)
+            check(placed.lastPathComponent == "EditForth-2.9.1-macOS.dmg", "placed name")
+            check(FileManager.default.fileExists(atPath: placed.path), "placed file stays")
+            let newer = downloadsRoot.appendingPathComponent("incoming-2.dmg")
+            try Data("new".utf8).write(to: newer)
+            let replaced = try AppUpdateDownload.placeVerifiedDownload(newer, release: keptRelease, downloads: downloads)
+            let replacedBytes = try Data(contentsOf: replaced)
+            check(replacedBytes == Data("new".utf8), "same name is replaced")
+            let other = AppUpdateRelease(
+                version: AppVersion.parse("2.9.0")!,
+                downloadURL: URL(string: "https://github.com/Win32Forth/EditForth/releases/download/v2.9.0/EditForth-2.9.0-macOS.dmg")!,
+                byteCount: 3,
+                sha256: "abc"
+            )
+            let olderFile = downloadsRoot.appendingPathComponent("older.dmg")
+            try Data("older".utf8).write(to: olderFile)
+            _ = try AppUpdateDownload.placeVerifiedDownload(olderFile, release: other, downloads: downloads)
+            check(
+                FileManager.default.fileExists(atPath: downloads.appendingPathComponent("EditForth-2.9.1-macOS.dmg").path),
+                "older release file stays"
+            )
+            var refused = false
+            do {
+                _ = try AppUpdateDownload.placeVerifiedDownload(incoming, release: mismatched, downloads: downloads)
+            } catch let error as AppUpdateError {
+                refused = error == .untrusted
+            }
+            check(refused, "bad name is not placed")
+            try? FileManager.default.removeItem(at: downloadsRoot)
+        } catch {
+            check(false, "downloads place threw \(error)")
+            try? FileManager.default.removeItem(at: downloadsRoot)
+        }
+
         let applications = URL(fileURLWithPath: "/Applications/EditForth.app")
         let xcode = URL(fileURLWithPath: "/Users/me/Library/Developer/Xcode/DerivedData/EditForth/Build/Products/Debug/EditForth.app")
         let home = FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent("Applications/EditForth.app")

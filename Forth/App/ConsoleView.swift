@@ -57,7 +57,7 @@ extension Notification.Name {
 // Update the date/time stamp only when finishing a change set for a version —
 // just before DMG + commit/push (not on every intermediate build).
 // Format: === 64Forth M.N.P === Mon D, YYYY H:MM AM/PM ===
-private let banner = "=== 64Forth 2.9.0 === Dec 19, 2026 7:38 AM ===\n"
+private let banner = "=== 64Forth 2.9.1 === Dec 19, 2026 7:52 AM ===\n"
 
 struct ConsoleView: View {
     @State private var consoleText = banner

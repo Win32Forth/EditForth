@@ -43,7 +43,10 @@ nonisolated enum AppUpdateWork {
             guard size == release.byteCount else { throw AppUpdateError.mismatch }
             let digest = try AppUpdateFeed.sha256Hex(of: file)
             guard digest == release.sha256 else { throw AppUpdateError.mismatch }
-            return file
+            guard let downloads = FileManager.default.urls(for: .downloadsDirectory, in: .userDomainMask).first else {
+                throw AppUpdateError.installFailed
+            }
+            return try AppUpdateDownload.placeVerifiedDownload(file, release: release, downloads: downloads)
         } catch {
             try? FileManager.default.removeItem(at: file)
             if error is AppUpdateError { throw error }
@@ -53,8 +56,8 @@ nonisolated enum AppUpdateWork {
 
     /// Mounts the image, requires one notarized EditForth, and copies that app out of the image.
     /// `destination` is where the relaunch script copies the app after this process has exited.
+    /// The disk image stays in Downloads so an older release can be installed by hand.
     static func stage(dmg: URL, release: AppUpdateRelease, scratch: URL, destination _: URL) async throws -> URL {
-        defer { try? FileManager.default.removeItem(at: dmg) }
         let mount = scratch.appendingPathComponent("mount", isDirectory: true)
         try await attach(dmg, at: mount)
         defer { eject(mount) }
@@ -542,7 +545,6 @@ final class AppUpdateController {
     private func perform(_ release: AppUpdateRelease) async {
         let scratch = FileManager.default.temporaryDirectory
             .appendingPathComponent("EditForth-update-\(UUID().uuidString)", isDirectory: true)
-        var downloaded: URL?
         var handedOff = false
         Self.sharedProgress = { [weak self] fraction in
             guard let self else { return }
@@ -563,7 +565,6 @@ final class AppUpdateController {
                     }
                 }
             }
-            downloaded = dmg
             guard !Task.isCancelled else { throw CancellationError() }
             phase = .verifying
             let staged = try await AppUpdateWork.stage(
@@ -585,9 +586,6 @@ final class AppUpdateController {
         } catch {
             if !handedOff {
                 try? FileManager.default.removeItem(at: scratch)
-            }
-            if let downloaded, !handedOff {
-                try? FileManager.default.removeItem(at: downloaded)
             }
             guard !handedOff, !Self.stopped(error) else { return }
             phase = .failed((error as? LocalizedError)?.errorDescription ?? AppUpdateError.installFailed.localizedDescription)

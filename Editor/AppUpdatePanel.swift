@@ -28,12 +28,12 @@ struct AppUpdatePanel: View {
         case .available(let version):
             VStack(alignment: .leading, spacing: 8) {
                 Text("EditForth \(version) is available.")
-                Text("Install downloads the disk image and checks Apple's signature. \(updates.placeNote)")
+                Text("The new app is downloaded into Downloads. The disk image stays there, so you can install this version again later. \(updates.placeNote)")
             }
         case .downloading(let fraction):
             VStack(alignment: .leading, spacing: 8) {
                 ProgressView(value: fraction)
-                Text("Downloading the update. \(Int((fraction * 100).rounded()))%")
+                Text("Downloading the new app into Downloads. \(Int((fraction * 100).rounded()))%")
             }
         case .verifying:
             VStack(alignment: .leading, spacing: 8) {

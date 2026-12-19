@@ -2,8 +2,9 @@
 
 ## Version
 
-Marketing **2.9.0** / build **52**. Disk image **2.9.0**
-(`Releases/EditForth-2.9.0-macOS.dmg`, one app). The 2.8.13 image stays
+Marketing **2.9.1** / build **53**. Disk image **2.9.1**
+(`Releases/EditForth-2.9.1-macOS.dmg`, one app). The 2.9.0 image stays
+(`Releases/EditForth-2.9.0-macOS.dmg`). The 2.8.13 image stays
 (`Releases/EditForth-2.8.13-macOS.dmg`). The 2.8.12 image stays
 (`Releases/EditForth-2.8.12-macOS.dmg`). The 2.8.11 image stays
 (`Releases/EditForth-2.8.11-macOS.dmg`). The 2.8.10 image stays
@@ -15,6 +16,13 @@ Marketing **2.9.0** / build **52**. Disk image **2.9.0**
 this folder. **EditForth.app** is one app: the editor process and a
 companion process of the same executable. The **64Forth** target remains for
 a standalone Forth app. First public release was **v2.0.0**.
+
+**2.9.1:** Install downloads the new app into Downloads as
+`EditForth-<version>-macOS.dmg`. The update dialog says so. The disk
+image stays there after EditForth installs, so you can open it later
+and go back to that version. A download that does not match GitHub is
+not left in Downloads. An older disk image already in Downloads is left
+alone.
 
 **2.9.0:** The EditForth menu has **Automatically Check for Updates**
 under **Check for Updates…**. It is checked by default. Unchecking it is

@@ -51,6 +51,30 @@ nonisolated enum AppUpdatePreference {
     }
 }
 
+/// The update disk image is kept in Downloads under its release file name.
+nonisolated enum AppUpdateDownload {
+    /// `EditForth-2.9.1-macOS.dmg` when that name is the release and matches its version.
+    static func destination(release: AppUpdateRelease, downloads: URL) -> URL? {
+        let name = release.downloadURL.lastPathComponent
+        guard AppUpdateFeed.version(inFileName: name) == release.version else { return nil }
+        return downloads.appendingPathComponent(name, isDirectory: false)
+    }
+
+    /// Moves a size-and-sha256-checked image into Downloads. A file of the same name is replaced.
+    static func placeVerifiedDownload(_ verified: URL, release: AppUpdateRelease, downloads: URL) throws -> URL {
+        guard let destination = destination(release: release, downloads: downloads) else {
+            throw AppUpdateError.untrusted
+        }
+        try FileManager.default.createDirectory(at: downloads, withIntermediateDirectories: true)
+        if FileManager.default.fileExists(atPath: destination.path) {
+            let replaced = try FileManager.default.replaceItemAt(destination, withItemAt: verified)
+            return replaced ?? destination
+        }
+        try FileManager.default.moveItem(at: verified, to: destination)
+        return destination
+    }
+}
+
 /// The disk image named on the latest GitHub release.
 nonisolated struct AppUpdateRelease: Equatable, Sendable {
     var version: AppVersion

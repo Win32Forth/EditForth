@@ -1,7 +1,8 @@
 # 64Forth development status
 
-**Current:** **2.9.0** (build **52**) — automatic update check.  
-Disk image `Releases/EditForth-2.9.0-macOS.dmg`. The 2.8.13 image stays.
+**Current:** **2.9.1** (build **53**) — update disk image kept in Downloads.  
+Disk image `Releases/EditForth-2.9.1-macOS.dmg`. The 2.9.0 image stays.
+The 2.8.13 image stays.
 The 2.8.12 image stays.
 The 2.8.11 image stays.
 The 2.8.10 image stays.
@@ -12,6 +13,45 @@ The 2.8.6 image stays.
 Images older than 2.8.6 are not in Releases.
 
 **Last updated:** 2026-12-19
+
+---
+
+## v2.9.1 — update disk image kept in Downloads
+
+**Version strings:** marketing **2.9.1**, build **53**. Disk image
+`Releases/EditForth-2.9.1-macOS.dmg`. Signed with Developer ID and
+notarized by Apple. The 2.9.0 image stays
+(`Releases/EditForth-2.9.0-macOS.dmg`).
+The 2.8.13 image stays (`Releases/EditForth-2.8.13-macOS.dmg`).
+The 2.8.12 image stays (`Releases/EditForth-2.8.12-macOS.dmg`).
+The 2.8.11 image stays (`Releases/EditForth-2.8.11-macOS.dmg`).
+The 2.8.10 image stays (`Releases/EditForth-2.8.10-macOS.dmg`).
+The 2.8.9 image stays (`Releases/EditForth-2.8.9-macOS.dmg`).
+The 2.8.8 image stays (`Releases/EditForth-2.8.8-macOS.dmg`).
+The 2.8.7 image stays (`Releases/EditForth-2.8.7-macOS.dmg`).
+The 2.8.6 image stays (`Releases/EditForth-2.8.6-macOS.dmg`).
+Images older than 2.8.6 are not in Releases.
+Console stamp `Dec 19, 2026 7:52 AM`.
+
+**Console header stamp:**
+
+```text
+=== 64Forth 2.9.1 === Dec 19, 2026 7:52 AM ===
+```
+
+### Highlights
+
+- **Downloads.** Install saves the disk image in Downloads as
+  `EditForth-<version>-macOS.dmg`. The update dialog says the new app
+  is downloaded into Downloads, and that the disk image stays there.
+- **Kept.** The file stays after EditForth installs, and after Cancel
+  once the download has finished. Open that disk image later to go back
+  to that version. A later release uses its own file name, so the older
+  disk image stays.
+- **Checked file.** The size and the GitHub sha256 are checked before
+  the file is moved into Downloads. A download that does not match is
+  not left there. The same file name is replaced only by a matching
+  download of that release.
 
 ---
 
