@@ -42,6 +42,10 @@ Console stamp `Dec 19, 2026 9:03 AM`.
 - **Same update.** Install still saves the new disk image in Downloads
   as `EditForth-<version>-macOS.dmg`, and the update dialog still says
   so. The automatic check is unchanged.
+- **Checked.** `scripts/release.sh` archive, validate, emit-smoke, and dmg:
+  ANS-VALIDATE 395 passed, 0 failed; Hayes `ALL COUNTS ZERO — PASS`;
+  dbg-span PASS; VED64 emit produced `VED64.app`. The disk image was
+  archived again after this line.
 
 ---
 
