@@ -52,6 +52,10 @@ Console stamp `Dec 19, 2026 7:52 AM`.
   the file is moved into Downloads. A download that does not match is
   not left there. The same file name is replaced only by a matching
   download of that release.
+- **Checked.** `scripts/release.sh` archive, validate, emit-smoke, and dmg:
+  ANS-VALIDATE 395 passed, 0 failed; Hayes `ALL COUNTS ZERO — PASS`;
+  dbg-span PASS; VED64 emit produced `VED64.app`. The disk image was
+  archived again after this line.
 
 ---
 
