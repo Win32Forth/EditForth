@@ -1,8 +1,16 @@
 # EditForth — issues and solutions
 
-**Baseline:** **2.9.1** / build **53** (disk image
-`Releases/EditForth-2.9.1-macOS.dmg`; the 2.9.0 image stays; the 2.8.13 image
-stays; the 2.8.12 image stays). Images older than 2.8.12 are not in Releases.
+**Baseline:** **2.9.2** / build **54** (disk image
+`Releases/EditForth-2.9.2-macOS.dmg`; the 2.9.1 image stays; the 2.9.0 image
+stays; the 2.8.13 image stays; the 2.8.12 image stays). Releases keeps disk
+images from the past week. GitHub keeps four releases: v2.9.2, v2.9.1,
+v2.9.0, and v2.8.13.
+
+**2.9.2:** Releases keeps EditForth disk images from the past week and
+removes older ones. GitHub keeps four EditForth releases. This release
+keeps the 2.9.1, 2.9.0, 2.8.13, and 2.8.12 images in Releases. GitHub
+keeps v2.9.2, v2.9.1, v2.9.0, and v2.8.13. The 2.8.12 disk image stays
+in Releases while it is still inside the week.
 
 **2.9.1:** Install downloads the new app into Downloads as
 `EditForth-<version>-macOS.dmg`. The update dialog says so. The disk

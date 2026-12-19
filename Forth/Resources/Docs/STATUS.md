@@ -1,12 +1,47 @@
 # 64Forth development status
 
-**Current:** **2.9.1** (build **53**) — update disk image kept in Downloads.  
-Disk image `Releases/EditForth-2.9.1-macOS.dmg`. The 2.9.0 image stays.
+**Current:** **2.9.2** (build **54**) — a week of disk images, four GitHub releases.  
+Disk image `Releases/EditForth-2.9.2-macOS.dmg`. The 2.9.1 image stays.
+The 2.9.0 image stays.
 The 2.8.13 image stays.
 The 2.8.12 image stays.
-Images older than 2.8.12 are not in Releases.
+Releases keeps disk images from the past week.
+GitHub keeps four releases: v2.9.2, v2.9.1, v2.9.0, and v2.8.13.
 
 **Last updated:** 2026-12-19
+
+---
+
+## v2.9.2 — a week of disk images, four GitHub releases
+
+**Version strings:** marketing **2.9.2**, build **54**. Disk image
+`Releases/EditForth-2.9.2-macOS.dmg`. Signed with Developer ID and
+notarized by Apple. The 2.9.1 image stays
+(`Releases/EditForth-2.9.1-macOS.dmg`).
+The 2.9.0 image stays (`Releases/EditForth-2.9.0-macOS.dmg`).
+The 2.8.13 image stays (`Releases/EditForth-2.8.13-macOS.dmg`).
+The 2.8.12 image stays (`Releases/EditForth-2.8.12-macOS.dmg`).
+Releases keeps disk images from the past week. Older disk images are
+removed from that folder and from GitHub. GitHub keeps four releases:
+v2.9.2, v2.9.1, v2.9.0, and v2.8.13.
+Console stamp `Dec 19, 2026 9:03 AM`.
+
+**Console header stamp:**
+
+```text
+=== 64Forth 2.9.2 === Dec 19, 2026 9:03 AM ===
+```
+
+### Highlights
+
+- **Week of disk images.** Releases keeps `EditForth-*-macOS.dmg` files
+  from the past week. Older disk images are removed from Releases.
+- **Four GitHub releases.** GitHub keeps v2.9.2, v2.9.1, v2.9.0, and
+  v2.8.13. Older EditForth release pages are removed. The 2.8.12 disk
+  image stays in Releases while it is still inside the week.
+- **Same update.** Install still saves the new disk image in Downloads
+  as `EditForth-<version>-macOS.dmg`, and the update dialog still says
+  so. The automatic check is unchanged.
 
 ---
 

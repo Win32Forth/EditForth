@@ -2,14 +2,22 @@
 
 ## Version
 
-Marketing **2.9.1** / build **53**. Disk image **2.9.1**
-(`Releases/EditForth-2.9.1-macOS.dmg`, one app). The 2.9.0 image stays
+Marketing **2.9.2** / build **54**. Disk image **2.9.2**
+(`Releases/EditForth-2.9.2-macOS.dmg`, one app). The 2.9.1 image stays
+(`Releases/EditForth-2.9.1-macOS.dmg`). The 2.9.0 image stays
 (`Releases/EditForth-2.9.0-macOS.dmg`). The 2.8.13 image stays
 (`Releases/EditForth-2.8.13-macOS.dmg`). The 2.8.12 image stays
-(`Releases/EditForth-2.8.12-macOS.dmg`). Images older than 2.8.12 are not in
-this folder. **EditForth.app** is one app: the editor process and a
+(`Releases/EditForth-2.8.12-macOS.dmg`). Releases keeps disk images from
+the past week. GitHub keeps four releases: v2.9.2, v2.9.1, v2.9.0, and
+v2.8.13. **EditForth.app** is one app: the editor process and a
 companion process of the same executable. The **64Forth** target remains for
 a standalone Forth app. First public release was **v2.0.0**.
+
+**2.9.2:** Releases keeps EditForth disk images from the past week and
+removes older ones. GitHub keeps four EditForth releases. This release
+keeps the 2.9.1, 2.9.0, 2.8.13, and 2.8.12 images in Releases. GitHub
+keeps v2.9.2, v2.9.1, v2.9.0, and v2.8.13. The 2.8.12 disk image stays
+in Releases while it is still inside the week.
 
 **2.9.1:** Install downloads the new app into Downloads as
 `EditForth-<version>-macOS.dmg`. The update dialog says so. The disk
