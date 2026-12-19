@@ -48,6 +48,10 @@ Console stamp `Dec 19, 2026 3:13 PM`.
 - **Four GitHub releases.** GitHub keeps v2.9.3, v2.9.2, v2.9.1, and
   v2.9.0. The v2.8.13 release page is removed. Releases still keeps
   the 2.8.13 and 2.8.12 disk images while they are inside the week.
+- **Checked.** `scripts/release.sh` archive, validate, emit-smoke, and dmg:
+  ANS-VALIDATE 395 passed, 0 failed; Hayes `ALL COUNTS ZERO — PASS`;
+  dbg-span PASS; VED64 emit produced `VED64.app`. The disk image was
+  archived again after this line.
 
 ---
 
