@@ -2,8 +2,9 @@
 
 ## Version
 
-Marketing **2.8.13** / build **51**. Disk image **2.8.13**
-(`Releases/EditForth-2.8.13-macOS.dmg`, one app). The 2.8.12 image stays
+Marketing **2.9.0** / build **52**. Disk image **2.9.0**
+(`Releases/EditForth-2.9.0-macOS.dmg`, one app). The 2.8.13 image stays
+(`Releases/EditForth-2.8.13-macOS.dmg`). The 2.8.12 image stays
 (`Releases/EditForth-2.8.12-macOS.dmg`). The 2.8.11 image stays
 (`Releases/EditForth-2.8.11-macOS.dmg`). The 2.8.10 image stays
 (`Releases/EditForth-2.8.10-macOS.dmg`). The 2.8.9 image stays
@@ -14,6 +15,11 @@ Marketing **2.8.13** / build **51**. Disk image **2.8.13**
 this folder. **EditForth.app** is one app: the editor process and a
 companion process of the same executable. The **64Forth** target remains for
 a standalone Forth app. First public release was **v2.0.0**.
+
+**2.9.0:** The EditForth menu has **Automatically Check for Updates**
+under **Check for Updates…**. It is checked by default. Unchecking it is
+remembered, and EditForth does not ask GitHub when it opens. **Check for
+Updates…** still checks.
 
 **2.8.13:** Ask Forth Provider includes **llama.cpp (local)**. It talks
 to `llama-server` on the OpenAI chat route. EditForth does not start the

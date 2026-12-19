@@ -1,7 +1,8 @@
 # 64Forth development status
 
-**Current:** **2.8.13** (build **51**) — llama.cpp.  
-Disk image `Releases/EditForth-2.8.13-macOS.dmg`. The 2.8.12 image stays.
+**Current:** **2.9.0** (build **52**) — automatic update check.  
+Disk image `Releases/EditForth-2.9.0-macOS.dmg`. The 2.8.13 image stays.
+The 2.8.12 image stays.
 The 2.8.11 image stays.
 The 2.8.10 image stays.
 The 2.8.9 image stays.
@@ -10,7 +11,41 @@ The 2.8.7 image stays.
 The 2.8.6 image stays.
 Images older than 2.8.6 are not in Releases.
 
-**Last updated:** 2026-12-18
+**Last updated:** 2026-12-19
+
+---
+
+## v2.9.0 — automatic update check
+
+**Version strings:** marketing **2.9.0**, build **52**. Disk image
+`Releases/EditForth-2.9.0-macOS.dmg`. Signed with Developer ID and
+notarized by Apple. The 2.8.13 image stays
+(`Releases/EditForth-2.8.13-macOS.dmg`).
+The 2.8.12 image stays (`Releases/EditForth-2.8.12-macOS.dmg`).
+The 2.8.11 image stays (`Releases/EditForth-2.8.11-macOS.dmg`).
+The 2.8.10 image stays (`Releases/EditForth-2.8.10-macOS.dmg`).
+The 2.8.9 image stays (`Releases/EditForth-2.8.9-macOS.dmg`).
+The 2.8.8 image stays (`Releases/EditForth-2.8.8-macOS.dmg`).
+The 2.8.7 image stays (`Releases/EditForth-2.8.7-macOS.dmg`).
+The 2.8.6 image stays (`Releases/EditForth-2.8.6-macOS.dmg`).
+Images older than 2.8.6 are not in Releases.
+Console stamp `Dec 19, 2026 7:38 AM`.
+
+**Console header stamp:**
+
+```text
+=== 64Forth 2.9.0 === Dec 19, 2026 7:38 AM ===
+```
+
+### Highlights
+
+- **Automatic check.** The EditForth menu has **Automatically Check for
+  Updates** under **Check for Updates…**. It is checked when nothing has
+  been stored. Unchecking it is remembered, and EditForth does not ask
+  GitHub when it opens. **Check for Updates…** still checks.
+- **Quiet launch.** With the item checked, the launch check stays quiet
+  when GitHub cannot be reached, when there is no release, or when this
+  copy is already current. A newer release still offers Install and Later.
 
 ---
 

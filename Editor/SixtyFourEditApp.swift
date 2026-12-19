@@ -22,6 +22,8 @@ struct SixtyFourEditApp: App {
     @AppStorage("editorWrapMode") private var wrapMode = "off"
     /// Preset / Other… value when `wrapMode == "column"`.
     @AppStorage("editorWrapColumn") private var wrapColumn = 100
+    /// EditForth menu. Missing means checked. Check for Updates still runs when this is off.
+    @AppStorage(AppUpdatePreference.automaticKey) private var automaticallyCheckForUpdates = true
 
     private static let wrapColumnPresets = [60, 80, 100]
 
@@ -99,6 +101,8 @@ struct SixtyFourEditApp: App {
             CommandGroup(after: .appInfo) {
                 Button("Check for Updates…") { updates.checkFromMenu() }
                     .accessibilityIdentifier("Check for Updates")
+                Toggle("Automatically Check for Updates", isOn: $automaticallyCheckForUpdates)
+                    .accessibilityIdentifier("Automatically Check for Updates")
             }
             CommandGroup(replacing: .newItem) {
                 Button("New File") {

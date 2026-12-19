@@ -1,9 +1,14 @@
 # EditForth — issues and solutions
 
-**Baseline:** **2.8.13** / build **51** (disk image
-`Releases/EditForth-2.8.13-macOS.dmg`; the 2.8.12 image stays; the 2.8.11 image
-stays; the 2.8.10 image stays; the 2.8.9 image stays; the 2.8.8 image stays;
-the 2.8.7 image stays; the 2.8.6 image stays).
+**Baseline:** **2.9.0** / build **52** (disk image
+`Releases/EditForth-2.9.0-macOS.dmg`; the 2.8.13 image stays; the 2.8.12 image
+stays; the 2.8.11 image stays; the 2.8.10 image stays; the 2.8.9 image stays;
+the 2.8.8 image stays; the 2.8.7 image stays; the 2.8.6 image stays).
+
+**2.9.0:** The EditForth menu has **Automatically Check for Updates**
+under **Check for Updates…**. It is checked by default. Unchecking it is
+remembered, and EditForth does not ask GitHub when it opens. **Check for
+Updates…** still checks.
 
 **2.8.13:** Ask Forth Provider includes **llama.cpp (local)**. It talks
 to `llama-server` on the OpenAI chat route. EditForth does not start the

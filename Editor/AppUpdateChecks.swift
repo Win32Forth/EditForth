@@ -129,6 +129,16 @@ nonisolated enum AppUpdateChecks {
         check(AppUpdateFeed.allows(URL(string: "https://github.com/Win32Forth/ZImage/releases/download/v1.9.3/ZImager-1.9.3-macOS.dmg")!) == false, "other repo")
         check(AppUpdateFeed.allows(URL(string: "https://evil.githubusercontent.com.example.com/a")!) == false, "lookalike host")
 
+        let preferenceName = "EditForthUpdatePreferenceTests"
+        let preferenceDefaults = UserDefaults(suiteName: preferenceName)!
+        preferenceDefaults.removePersistentDomain(forName: preferenceName)
+        check(AppUpdatePreference.checksAutomatically(preferenceDefaults), "missing automatic check is on")
+        preferenceDefaults.set(false, forKey: AppUpdatePreference.automaticKey)
+        check(AppUpdatePreference.checksAutomatically(preferenceDefaults) == false, "stored automatic check is off")
+        preferenceDefaults.set(true, forKey: AppUpdatePreference.automaticKey)
+        check(AppUpdatePreference.checksAutomatically(preferenceDefaults), "stored automatic check is on")
+        preferenceDefaults.removePersistentDomain(forName: preferenceName)
+
         let applications = URL(fileURLWithPath: "/Applications/EditForth.app")
         let xcode = URL(fileURLWithPath: "/Users/me/Library/Developer/Xcode/DerivedData/EditForth/Build/Products/Debug/EditForth.app")
         let home = FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent("Applications/EditForth.app")

@@ -475,6 +475,7 @@ final class AppUpdateController {
     func checkOnLaunch() {
         guard !didAutoCheck, !Self.underTest else { return }
         didAutoCheck = true
+        guard AppUpdatePreference.checksAutomatically() else { return }
         begin(manual: false)
     }
 

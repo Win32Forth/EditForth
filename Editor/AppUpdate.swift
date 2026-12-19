@@ -40,6 +40,17 @@ nonisolated struct AppVersion: Equatable, Sendable {
     }
 }
 
+/// Whether EditForth asks GitHub when it opens. A missing value means on.
+/// Check for Updates still runs when this is off.
+nonisolated enum AppUpdatePreference {
+    static let automaticKey = "automaticallyCheckForUpdates"
+
+    static func checksAutomatically(_ defaults: UserDefaults = .standard) -> Bool {
+        guard defaults.object(forKey: automaticKey) != nil else { return true }
+        return defaults.bool(forKey: automaticKey)
+    }
+}
+
 /// The disk image named on the latest GitHub release.
 nonisolated struct AppUpdateRelease: Equatable, Sendable {
     var version: AppVersion
